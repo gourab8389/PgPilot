@@ -1,0 +1,50 @@
+# gitleaks configuration: the default ruleset plus a few local rules and allowlists.
+# Used by the pre-commit hook (lefthook.yml) and `pnpm secrets:scan`.
+title = "PG Pilot gitleaks config"
+
+[extend]
+useDefault = true
+
+# Google app passwords (16 lowercase letters, often written in groups of 4) next to a
+# password-like key, e.g. SMTP_PASSWORD=abcd efgh ijkl mnop.
+[[rules]]
+id = "smtp-app-password"
+description = "SMTP / app password assigned in an env file"
+regex = '''(?i)(?:smtp|mail|app)_?pass(?:word)?\s*[=:]\s*["']?([a-z]{4} ?[a-z]{4} ?[a-z]{4} ?[a-z]{4})["']?'''
+secretGroup = 1
+keywords = ["pass"]
+
+[allowlist]
+description = "Generated output, dependencies and test artifacts"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)dist/''',
+  '''(^|/)\.turbo/''',
+  '''(^|/)coverage/''',
+  '''(^|/)screenshots/''',
+  '''(^|/)test-results/''',
+  '''(^|/)playwright-report/''',
+  '''(^|/)apps/api/src/generated/''',
+  # Gitignored development certificates and generated tooling assets.
+  '''(^|/)infra/certs/''',
+  '''(^|/)\.stack-build/''',
+  '''(^|/)apps/web/public/monaco/''',
+  '''(^|/)\.git/''',
+  '''pnpm-lock\.yaml$''',
+  # Local, gitignored env files hold real secrets by design. *.env.example is still scanned.
+  '''(^|/)\.env$''',
+  '''(^|/)\.env\.(local|development|production|test)(\.local)?$''',
+]
+# Obvious development placeholders used in .env.example files and tests.
+regexes = [
+  '''dev-only-[a-z-]+-change-me-0+''',
+  '''spernix-dev-secret''',
+  # SDK unit tests: a made-up JWT-shaped key (header {"alg":"HS256"}, claims {"role":"anon"}, signature "sig")
+  '''eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.sig''',
+  '''dev-only-storage-admin-token-0+''',
+  # base64 of 'dev-only-encryption-key-00000000' (SECRETS_ENCRYPTION_KEY placeholder)
+  '''ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMDAwMDAwMDA=''',
+  # base64 of 'dev-only-backup-master-key-00000' (BACKUP_MASTER_KEY placeholder)
+  '''ZGV2LW9ubHktYmFja3VwLW1hc3Rlci1rZXktMDAwMDA=''',
+]

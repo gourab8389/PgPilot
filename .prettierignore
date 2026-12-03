@@ -1,0 +1,15 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+next-env.d.ts
+apps/api/src/generated
+apps/web/public/monaco
+.stack-build
+screenshots
+test-results
+playwright-report
+blob-report
+apps/web/public/docs-og

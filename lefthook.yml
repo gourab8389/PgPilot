@@ -1,0 +1,6 @@
+# Git hooks, installed by `pnpm install` (root "prepare" script runs `lefthook install`).
+pre-commit:
+  commands:
+    gitleaks:
+      # Blocks the commit if staged changes contain a secret. See .gitleaks.toml.
+      run: node scripts/gitleaks.mjs staged
