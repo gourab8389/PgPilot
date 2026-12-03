@@ -1,0 +1,33 @@
+{
+  "name": "pg-pilot",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PG Pilot: a managed PostgreSQL platform",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "infra:up": "docker compose --project-directory . -f infra/docker-compose.dev.yml up -d --wait",
+    "infra:down": "docker compose --project-directory . -f infra/docker-compose.dev.yml down",
+    "dev:purge-projects": "pnpm --filter @pg-pilot/api dev:purge-projects",
+    "db:migrate": "pnpm --filter @pg-pilot/api prisma:migrate",
+    "db:seed": "pnpm --filter @pg-pilot/api prisma:seed",
+    "secrets:scan": "node scripts/gitleaks.mjs scan",
+    "prepare": "lefthook install",
+    "certs:dev": "node scripts/dev-certs.mjs",
+    "clean:cache": "node scripts/clean-cache.mjs"
+  },
+  "devDependencies": {
+    "lefthook": "2.2.2",
+    "prettier": "3.9.10",
+    "turbo": "2.11.10",
+    "typescript": "6.0.3"
+  }
+}
