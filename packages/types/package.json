@@ -1,0 +1,42 @@
+{
+  "name": "@pg-pilot/types",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared DTOs and enums for PG Pilot",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./secret-box": {
+      "types": "./dist/secret-box.d.ts",
+      "default": "./dist/secret-box.js"
+    },
+    "./project-keys": {
+      "types": "./dist/project-keys.d.ts",
+      "default": "./dist/project-keys.js"
+    },
+    "./agent-signing": {
+      "types": "./dist/agent-signing.d.ts",
+      "default": "./dist/agent-signing.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@pg-pilot/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3"
+  }
+}
