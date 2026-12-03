@@ -1,0 +1,910 @@
+// PG Pilot metadata database (users, organizations, memberships, audit trail).
+// Conventions: UUIDv7 primary keys, snake_case tables and columns, timestamptz timestamps.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum OrganizationType {
+  PERSONAL
+  TEAM
+
+  @@map("organization_type")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  DEVELOPER
+  VIEWER
+
+  @@map("membership_role")
+}
+
+enum UserTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+
+  @@map("user_token_type")
+}
+
+model User {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  /// Always stored lowercase (enforced by a CHECK constraint in the migration).
+  email           String     @unique
+  passwordHash    String     @map("password_hash")
+  name            String
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  status          UserStatus @default(ACTIVE)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships          Membership[]
+  createdOrganizations Organization[] @relation("OrganizationCreatedBy")
+  auditLogs            AuditLog[]     @relation("AuditLogActor")
+  refreshTokens        RefreshToken[]
+  userTokens           UserToken[]
+  invitationsSent      Invitation[]   @relation("InvitationInvitedBy")
+  transfersCreated     DataTransfer[] @relation("TransferCreatedBy")
+  projectsCreated      Project[]      @relation("ProjectCreatedBy")
+  queryHistory         QueryHistory[] @relation("QueryHistoryUser")
+  savedQueries         SavedQuery[]   @relation("SavedQueryCreator")
+  schemaChanges        SchemaChange[]
+  tableViews           TableView[]
+  archiveRulesCreated ArchiveRule[] @relation("ArchiveRuleCreatedBy")
+  backupsCreated       Backup[]       @relation("BackupCreatedBy")
+  exportsCreated       Export[]       @relation("ExportCreatedBy")
+  restoresCreated      RestoreJob[]   @relation("RestoreCreatedBy")
+  bucketsCreated       Bucket[]       @relation("BucketCreatedBy")
+  storageKeysCreated   StorageKey[]   @relation("StorageKeyCreatedBy")
+
+  @@map("users")
+}
+
+model Organization {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  name        String
+  slug        String           @unique
+  type        OrganizationType
+  createdById String           @map("created_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Soft delete: set for deleted TEAM organizations, which are then treated as not found.
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(3)
+
+  createdBy   User         @relation("OrganizationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships Membership[]
+  auditLogs   AuditLog[]
+  invitations Invitation[]
+  projects    Project[]
+
+  @@index([createdById])
+  @@map("organizations")
+}
+
+model Membership {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  role           MembershipRole
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("memberships")
+}
+
+/// Append-only audit trail, so it has no updatedAt. Rows outlive the user/org they reference.
+model AuditLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String
+  targetType     String   @map("target_type")
+  targetId       String   @map("target_id")
+  metadata       Json     @default("{}")
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  actor        User?         @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
+
+/// Opaque refresh token (only its SHA-256 hash is stored). Each login starts a family;
+/// every rotation adds a token to the family and points the old one at its replacement.
+model RefreshToken {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  familyId          String    @map("family_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash")
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedByTokenId String?   @unique @map("replaced_by_token_id") @db.Uuid
+  ip                String?
+  userAgent         String?   @map("user_agent")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken? @relation("RefreshTokenRotation", fields: [replacedByTokenId], references: [id], onDelete: SetNull)
+  replaces   RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Single-use emailed token (email verification, password reset). Only the SHA-256 hash is stored.
+model UserToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  type      UserTokenType
+  tokenHash String        @unique @map("token_hash")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?     @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("user_tokens")
+}
+
+/// Invitation to join an organization. Only the SHA-256 hash of the emailed token is stored.
+/// The migration adds: lowercase email CHECK, role <> OWNER CHECK, and a partial unique index
+/// allowing only one pending (not accepted, not revoked) invitation per (organization, email).
+model Invitation {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  email          String
+  role           MembershipRole
+  tokenHash      String         @unique @map("token_hash")
+  invitedById    String         @map("invited_by_id") @db.Uuid
+  expiresAt      DateTime       @map("expires_at") @db.Timestamptz(3)
+  acceptedAt     DateTime?      @map("accepted_at") @db.Timestamptz(3)
+  revokedAt      DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([email])
+  @@map("invitations")
+}
+
+enum ProjectRegion {
+  REGION_DEFAULT
+
+  @@map("project_region")
+}
+
+enum ProjectEnvironment {
+  DEVELOPMENT
+  PRODUCTION
+
+  @@map("project_environment")
+}
+
+enum ProjectTier {
+  STARTER
+  DEDICATED
+
+  @@map("project_tier")
+}
+
+enum ProjectStatus {
+  PENDING
+  PROVISIONING
+  ACTIVE
+  PAUSED
+  FAILED
+  RESTORING
+  DELETING
+  DELETED
+
+  @@map("project_status")
+}
+
+/// A Postgres project in an organization. Metadata only for now: status stays PENDING until
+/// provisioning exists. Region display names live in @pg-pilot/types.
+/// The migration adds a partial unique index on (organization_id, slug) WHERE deleted_at IS NULL.
+model Project {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  /// Public identifier (20 lowercase alphanumerics) used in endpoints and API URLs, never the UUID.
+  ref             String             @unique @db.VarChar(20)
+  organizationId  String             @map("organization_id") @db.Uuid
+  name            String
+  slug            String
+  region          ProjectRegion      @default(REGION_DEFAULT)
+  environment     ProjectEnvironment
+  postgresVersion String             @default("17") @map("postgres_version")
+  tier            ProjectTier
+  status          ProjectStatus      @default(PENDING)
+  statusMessage   String?            @map("status_message")
+  extraQuotaGb    Int                @default(0) @map("extra_quota_gb")
+  databaseBytes   BigInt             @default(0) @map("database_bytes")
+  quotaWarning    Int                @default(0) @map("quota_warning")
+  quotaReadOnly   Boolean            @default(false) @map("quota_read_only")
+  quotaMeasuredAt DateTime?          @map("quota_measured_at") @db.Timestamptz(3)
+  createdById     String             @map("created_by_id") @db.Uuid
+  deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(3)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User                 @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  instance     ProjectInstance?
+  secret       ProjectSecret?
+  queryHistory QueryHistory[]
+  savedQueries SavedQuery[]
+  schemaChanges SchemaChange[]
+  tableViews TableView[]
+  backups      Backup[]
+  exports      Export[]
+  schedule     BackupSchedule?
+  restoresFrom RestoreJob[]         @relation("RestoreSource")
+  restoresTo   RestoreJob[]         @relation("RestoreTarget")
+  buckets      Bucket[]
+  storageKeys  StorageKey[]
+  archiveRules ArchiveRule[] @relation("ArchiveSource")
+  usageSamples ProjectUsageSample[]
+  archiveTargets ArchiveRule[] @relation("ArchiveTarget")
+  transfersFrom DataTransfer[] @relation("TransferSource")
+  transfersTo DataTransfer[] @relation("TransferTarget")
+  storageUsage ProjectStorageUsage?
+  dataApi      ProjectDataApi?
+  realtime     ProjectRealtime?
+
+  @@index([organizationId, status])
+  @@index([createdById])
+  @@map("projects")
+}
+
+enum NodeStatus {
+  ONLINE
+  OFFLINE
+  DRAINING
+
+  @@map("node_status")
+}
+
+model ProjectUsageSample {
+  projectId String @map("project_id") @db.Uuid
+  hourAt DateTime @map("hour_at") @db.Timestamptz(3)
+  sampledAt DateTime @map("sampled_at") @db.Timestamptz(3)
+  bytes BigInt
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@id([projectId, hourAt])
+  @@index([hourAt])
+  @@map("project_usage_samples")
+}
+
+enum InstanceKind {
+  SHARED_DATABASE
+  DEDICATED_CONTAINER
+
+  @@map("instance_kind")
+}
+
+/// A machine running the PG Pilot agent, which manages Postgres containers through Docker.
+model Node {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  name            String     @unique
+  agentUrl        String     @map("agent_url")
+  status          NodeStatus @default(ONLINE)
+  maxProjects     Int        @map("max_projects")
+  lastHeartbeatAt DateTime?  @map("last_heartbeat_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  instances ProjectInstance[]
+
+  @@map("nodes")
+}
+
+/// Where and how a project's Postgres runs. The password is stored only encrypted
+/// (AES-256-GCM, see SecretBox); passwordKeyId names the key that encrypted it.
+model ProjectInstance {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  projectId          String       @unique @map("project_id") @db.Uuid
+  nodeId             String       @map("node_id") @db.Uuid
+  kind               InstanceKind
+  containerName      String?      @map("container_name")
+  volumeName         String?      @map("volume_name")
+  host               String
+  port               Int
+  databaseName       String       @map("database_name")
+  roleName           String       @map("role_name")
+  passwordCiphertext String       @map("password_ciphertext")
+  passwordKeyId      String       @map("password_key_id")
+  postgresVersion    String       @map("postgres_version")
+  cpuLimit           Decimal      @map("cpu_limit") @db.Decimal(6, 2)
+  memoryLimitMb      Int          @map("memory_limit_mb")
+  maxConnections     Int          @map("max_connections")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  node    Node    @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+
+  @@index([nodeId])
+  @@map("project_instances")
+}
+
+/// Per-project JWT secret (48 random bytes) signing the anon and service_role API keys.
+/// Stored only encrypted (AES-256-GCM, see SecretBox).
+model ProjectSecret {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  projectId           String    @unique @map("project_id") @db.Uuid
+  jwtSecretCiphertext String    @map("jwt_secret_ciphertext")
+  jwtSecretKeyId      String    @map("jwt_secret_key_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  rotatedAt           DateTime? @map("rotated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_secrets")
+}
+
+enum QueryHistoryStatus {
+  SUCCESS
+  ERROR
+  CANCELLED
+  TIMEOUT
+
+  @@map("query_history_status")
+}
+
+enum QueryMode {
+  READ
+  WRITE
+
+  @@map("query_mode")
+}
+
+/// One executed query, per user and project. Only this table keeps SQL text (never logs or audit);
+/// the last 200 rows per user and project are kept.
+model QueryHistory {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  projectId    String             @map("project_id") @db.Uuid
+  userId       String             @map("user_id") @db.Uuid
+  sqlText      String             @map("sql_text")
+  /// SHA-256 of the SQL text, hex.
+  sqlHash      String             @map("sql_hash") @db.VarChar(64)
+  mode         QueryMode
+  status       QueryHistoryStatus
+  durationMs   Int                @map("duration_ms")
+  rowCount     Int?               @map("row_count")
+  errorMessage String?            @map("error_message")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation("QueryHistoryUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, userId, createdAt])
+  @@map("query_history")
+}
+
+model SavedQuery {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  name        String
+  sqlText     String   @map("sql_text")
+  /// Visible to everyone with query.read on the project.
+  shared      Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("SavedQueryCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdById])
+  @@map("saved_queries")
+}
+
+enum BackupType {
+  FULL
+  SCHEMA_ONLY
+
+  @@map("backup_type")
+}
+
+enum BackupTrigger {
+  PRE_TRANSFER
+  MANUAL
+  SCHEDULED
+  PRE_RESTORE
+  PRE_DELETE
+
+  @@map("backup_trigger")
+}
+
+enum BackupFormat {
+  CUSTOM
+  SQL
+
+  @@map("backup_format")
+}
+
+/// Shared by backups, exports and restore jobs.
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  DELETED
+
+  @@map("job_status")
+}
+
+enum ExportKind {
+  CSV_ZIP
+  JSON_LINES_ZIP
+
+  @@map("export_kind")
+}
+
+enum BackupSchedulePreset {
+  DAILY
+  WEEKLY
+
+  @@map("backup_schedule_preset")
+}
+
+/// An encrypted pg_dump of a project in object storage. Only metadata lives here.
+model Backup {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  projectId       String        @map("project_id") @db.Uuid
+  /// Null for scheduled and automatic backups.
+  createdById     String?       @map("created_by_id") @db.Uuid
+  type            BackupType
+  trigger         BackupTrigger
+  format          BackupFormat
+  status          JobStatus     @default(PENDING)
+  /// Latest progress message while RUNNING.
+  progress        String?
+  sizeBytes       BigInt?       @map("size_bytes")
+  storageKey      String?       @map("storage_key")
+  checksumSha256  String?       @map("checksum_sha256") @db.VarChar(64)
+  encryptionKeyId String?       @map("encryption_key_id")
+  postgresVersion String        @map("postgres_version")
+  errorMessage    String?       @map("error_message")
+  startedAt       DateTime?     @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime?     @map("finished_at") @db.Timestamptz(3)
+  expiresAt       DateTime?     @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation("BackupCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  restores  RestoreJob[]
+
+  @@index([projectId, createdAt])
+  @@index([status, expiresAt])
+  @@map("backups")
+  transfer DataTransfer? @relation("TransferBackup")
+
+}
+
+/// A zip of table data (CSV or JSON Lines) for analysis; expires after 24 hours.
+model Export {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  projectId       String     @map("project_id") @db.Uuid
+  createdById     String     @map("created_by_id") @db.Uuid
+  kind            ExportKind
+  /// Empty means every table.
+  tables          String[]
+  status          JobStatus  @default(PENDING)
+  progress        String?
+  sizeBytes       BigInt?    @map("size_bytes")
+  storageKey      String?    @map("storage_key")
+  checksumSha256  String?    @map("checksum_sha256") @db.VarChar(64)
+  encryptionKeyId String?    @map("encryption_key_id")
+  expiresAt       DateTime   @map("expires_at") @db.Timestamptz(3)
+  errorMessage    String?    @map("error_message")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt      DateTime?  @map("finished_at") @db.Timestamptz(3)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("ExportCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@index([status, expiresAt])
+  @@map("exports")
+}
+
+model BackupSchedule {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  projectId     String               @unique @map("project_id") @db.Uuid
+  enabled       Boolean              @default(false)
+  preset        BackupSchedulePreset @default(DAILY)
+  hourUtc       Int                  @default(3) @map("hour_utc")
+  retentionDays Int                  @default(7) @map("retention_days")
+  lastRunAt     DateTime?            @map("last_run_at") @db.Timestamptz(3)
+  nextRunAt     DateTime?            @map("next_run_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([enabled, nextRunAt])
+  @@map("backup_schedules")
+}
+
+/// Restoring a backup creates a NEW project; the source is never changed.
+model RestoreJob {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  backupId        String    @map("backup_id") @db.Uuid
+  sourceProjectId String    @map("source_project_id") @db.Uuid
+  /// Set once the new project exists.
+  targetProjectId String?   @map("target_project_id") @db.Uuid
+  createdById     String    @map("created_by_id") @db.Uuid
+  status          JobStatus @default(PENDING)
+  progress        String?
+  errorMessage    String?   @map("error_message")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  backup        Backup   @relation(fields: [backupId], references: [id], onDelete: Cascade)
+  sourceProject Project  @relation("RestoreSource", fields: [sourceProjectId], references: [id], onDelete: Cascade)
+  targetProject Project? @relation("RestoreTarget", fields: [targetProjectId], references: [id], onDelete: SetNull)
+  createdBy     User     @relation("RestoreCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([sourceProjectId, createdAt])
+  @@index([targetProjectId])
+  @@map("restore_jobs")
+}
+
+// --- Object storage ---------------------------------------------------------------------------
+
+enum BucketStatus {
+  ACTIVE
+  DELETING
+  DELETED
+
+  @@map("bucket_status")
+}
+
+enum StorageKeyScope {
+  PROJECT_ALL
+  BUCKET_LIST
+
+  @@map("storage_key_scope")
+}
+
+enum StorageKeyPermission {
+  READ_ONLY
+  READ_WRITE
+
+  @@map("storage_key_permission")
+}
+
+/// A bucket of a project. Objects live in the storage engine under `backendName`.
+model Bucket {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  projectId        String       @map("project_id") @db.Uuid
+  /// 3 to 40 characters, lowercase. Unique among the project's buckets that are not DELETED
+  /// (a partial unique index in the migration).
+  name             String
+  /// spx-<projectRef>-<random8>: globally unique and not guessable.
+  backendName      String       @unique @map("backend_name")
+  public           Boolean      @default(false)
+  sizeLimitBytes   BigInt?      @map("size_limit_bytes")
+  /// Empty means any type. Entries are `type/subtype` or `type/*`.
+  allowedMimeTypes String[]     @default([]) @map("allowed_mime_types")
+  maxFileSizeBytes BigInt?      @map("max_file_size_bytes")
+  status           BucketStatus @default(ACTIVE)
+  /// Cache of the engine's counters, refreshed by the usage job.
+  bytesUsed        BigInt       @default(0) @map("bytes_used")
+  objectCount      Int          @default(0) @map("object_count")
+  createdById      String?      @map("created_by_id") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("BucketCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  policies  BucketPolicy[]
+
+  @@index([projectId, name])
+  @@index([projectId, status])
+  @@map("buckets")
+}
+
+enum BucketPolicyOperation {
+  READ
+  WRITE
+  DELETE
+  LIST
+  @@map("bucket_policy_operation")
+}
+
+enum BucketPolicyRule {
+  NONE
+  OWNER_ONLY
+  AUTHENTICATED
+  ANON
+  @@map("bucket_policy_rule")
+}
+
+model BucketPolicy {
+  bucketId String @map("bucket_id") @db.Uuid
+  operation BucketPolicyOperation
+  rule BucketPolicyRule @default(NONE)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bucket Bucket @relation(fields: [bucketId], references: [id], onDelete: Cascade)
+  @@id([bucketId, operation])
+  @@map("bucket_policies")
+}
+
+/// An S3 style access key limited to some of a project's buckets.
+model StorageKey {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  projectId        String               @map("project_id") @db.Uuid
+  name             String
+  accessKeyId      String               @unique @map("access_key_id")
+  /// The secret, encrypted with the application key. Never returned after creation.
+  secretCiphertext String               @map("secret_ciphertext")
+  secretKeyId      String               @map("secret_key_id")
+  scope            StorageKeyScope
+  /// For BUCKET_LIST: the bucket ids the key may reach.
+  bucketIds        String[]             @default([]) @map("bucket_ids") @db.Uuid
+  permission       StorageKeyPermission
+  createdById      String?              @map("created_by_id") @db.Uuid
+  /// The storage engine does not report key usage, so this stays empty for now.
+  lastUsedAt       DateTime?            @map("last_used_at") @db.Timestamptz(3)
+  revokedAt        DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("StorageKeyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([projectId, revokedAt])
+  @@map("storage_keys")
+}
+
+/// Cached totals of a project's buckets, refreshed by the usage job.
+model ProjectStorageUsage {
+  projectId   String   @id @map("project_id") @db.Uuid
+  bytesUsed   BigInt   @default(0) @map("bytes_used")
+  objectCount Int      @default(0) @map("object_count")
+  refreshedAt DateTime @default(now()) @map("refreshed_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_storage_usage")
+}
+
+// --- Data API and Realtime -----------------------------------------------------------------
+
+enum DataApiStatus {
+  DISABLED
+  STARTING
+  RUNNING
+  IDLE_STOPPED
+  FAILED
+
+  @@map("data_api_status")
+}
+
+enum RealtimeStatus {
+  DISABLED
+  RUNNING
+  FAILED
+
+  @@map("realtime_status")
+}
+
+/// Desired state of a project's Data API (PostgREST). The agent runs the container.
+model ProjectDataApi {
+  id                       String        @id @default(uuid(7)) @db.Uuid
+  projectId                String        @unique @map("project_id") @db.Uuid
+  enabled                  Boolean       @default(false)
+  exposedSchemas           String[]      @default(["public"]) @map("exposed_schemas")
+  maxRows                  Int           @default(1000) @map("max_rows")
+  /// "*" is allowed (the UI warns); empty means no browser origin is allowed.
+  corsOrigins              String[]      @default([]) @map("cors_origins")
+  /// Shared by the gateway and this project's PostgREST only. Encrypted with the app key.
+  internalSecretCiphertext String?       @map("internal_secret_ciphertext")
+  internalSecretKeyId      String?       @map("internal_secret_key_id")
+  status                   DataApiStatus @default(DISABLED)
+  statusMessage            String?       @map("status_message")
+  lastRequestAt            DateTime?     @map("last_request_at") @db.Timestamptz(3)
+  updatedAt                DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("project_data_apis")
+}
+
+/// Desired state of a project's Realtime (triggers + NOTIFY, consumed by the agent).
+model ProjectRealtime {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  projectId       String         @unique @map("project_id") @db.Uuid
+  enabled         Boolean        @default(false)
+  /// schema.table
+  publishedTables String[]       @default([]) @map("published_tables")
+  status          RealtimeStatus @default(DISABLED)
+  statusMessage   String?        @map("status_message")
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_realtime")
+}
+
+model QuotaConfiguration {
+ id Int @id @default(1)
+ maxExtraQuotaGb Int @default(10) @map("max_extra_quota_gb")
+ @@map("quota_configuration")
+}
+
+enum DataTransferMode {
+ COPY
+ MOVE
+ @@map("data_transfer_mode")
+}
+enum DataTransferStatus {
+ PENDING
+ PREPARING
+ COPYING
+ VERIFYING
+ DELETING_SOURCE
+ COMPLETED
+ FAILED
+ CANCELLED
+ @@map("data_transfer_status")
+}
+enum DataTransferTrigger {
+ MANUAL
+ SCHEDULED
+ @@map("data_transfer_trigger")
+}
+enum ArchiveSchedulePreset {
+ DAILY
+ WEEKLY
+ MONTHLY
+ @@map("archive_schedule_preset")
+}
+model DataTransfer {
+ id String @id @default(uuid(7)) @db.Uuid
+ trigger DataTransferTrigger @default(MANUAL)
+ ruleId String? @map("rule_id") @db.Uuid
+ slotAt DateTime? @map("slot_at") @db.Timestamptz(3)
+ archiveHandledAt DateTime? @map("archive_handled_at") @db.Timestamptz(3)
+ archiveNotifiedAt DateTime? @map("archive_notified_at") @db.Timestamptz(3)
+ archiveNotificationLeaseUntil DateTime? @map("archive_notification_lease_until") @db.Timestamptz(3)
+ archiveRule ArchiveRule? @relation(fields:[ruleId],references:[id],onDelete:SetNull)
+ sourceProjectId String @map("source_project_id") @db.Uuid
+ targetProjectId String @map("target_project_id") @db.Uuid
+ mode DataTransferMode
+ status DataTransferStatus @default(PENDING)
+ options Json @default("{}")
+ createdById String @map("created_by_id") @db.Uuid
+ sourceBackupId String? @unique @map("source_backup_id") @db.Uuid
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+ startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+ verifiedAt DateTime? @map("verified_at") @db.Timestamptz(3)
+ finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+ errorMessage String? @map("error_message")
+ cancelRequested Boolean @default(false) @map("cancel_requested")
+ report Json?
+ sourceProject Project @relation("TransferSource",fields:[sourceProjectId],references:[id],onDelete:Cascade)
+ targetProject Project @relation("TransferTarget",fields:[targetProjectId],references:[id],onDelete:Cascade)
+ createdBy User @relation("TransferCreatedBy",fields:[createdById],references:[id],onDelete:Restrict)
+ sourceBackup Backup? @relation("TransferBackup",fields:[sourceBackupId],references:[id],onDelete:SetNull)
+ tables DataTransferTable[]
+ @@unique([ruleId,slotAt])
+ @@index([trigger,status])
+ @@index([sourceProjectId,createdAt])
+ @@index([targetProjectId,status])
+ @@map("data_transfers")
+}
+model DataTransferTable {
+ transferId String @map("transfer_id") @db.Uuid
+ schema String @map("schema_name")
+ table String @map("table_name")
+ mode String
+ dateColumn String? @map("date_column")
+ fromTs DateTime? @map("from_ts") @db.Timestamptz(3)
+ toTs DateTime? @map("to_ts") @db.Timestamptz(3)
+ rowsPlanned BigInt @default(0) @map("rows_planned")
+ rowsCopied BigInt @default(0) @map("rows_copied")
+ rowsVerified BigInt @default(0) @map("rows_verified")
+ rowsDeleted BigInt @default(0) @map("rows_deleted")
+ rowsSkipped BigInt @default(0) @map("rows_skipped")
+ bytes BigInt @default(0)
+ status String @default("PENDING")
+ checkpoint BigInt @default(0)
+ sourceKeyChecksum String? @map("source_key_checksum")
+ targetKeyChecksum String? @map("target_key_checksum")
+ sourceChecksum String? @map("source_checksum")
+ targetChecksum String? @map("target_checksum")
+ transfer DataTransfer @relation(fields:[transferId],references:[id],onDelete:Cascade)
+ @@id([transferId,schema,table])
+ @@map("data_transfer_tables")
+}
+
+model SchemaChange {
+  id String @id @default(uuid(7)) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  actorId String @map("actor_id") @db.Uuid
+  summary String
+  sqlText String @map("sql_text")
+  success Boolean
+  errorCode String? @map("error_code")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  project Project @relation(fields:[projectId], references:[id], onDelete:Cascade)
+  actor User @relation(fields:[actorId], references:[id], onDelete:Restrict)
+  @@index([projectId,createdAt])
+  @@map("schema_changes")
+}
+model TableView {
+  id String @id @default(uuid(7)) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  schemaName String @map("schema_name")
+  tableName String @map("table_name")
+  name String
+  settings Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  project Project @relation(fields:[projectId],references:[id],onDelete:Cascade)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([projectId,userId])
+  @@unique([projectId,userId,schemaName,tableName,name])
+  @@map("table_views")
+}
+
+model ArchiveRule {
+ id String @id @default(uuid(7)) @db.Uuid
+ projectId String @map("project_id") @db.Uuid
+ name String
+ selections Json
+ olderThanDays Int @map("older_than_days")
+ newerThanDays Int? @map("newer_than_days")
+ schedulePreset ArchiveSchedulePreset @map("schedule_preset")
+ hourUtc Int @map("hour_utc")
+ dayOfWeek Int? @map("day_of_week")
+ dayOfMonth Int? @map("day_of_month")
+ mode DataTransferMode
+ targetProjectId String @map("target_project_id") @db.Uuid
+ options Json @default("{}")
+ maxRowsPerRun Int @map("max_rows_per_run")
+ enabled Boolean @default(true)
+ consecutiveFailures Int @default(0) @map("consecutive_failures")
+ moveAuthorizedAt DateTime? @map("move_authorized_at") @db.Timestamptz(3)
+ lastRunAt DateTime? @map("last_run_at") @db.Timestamptz(3)
+ nextRunAt DateTime @map("next_run_at") @db.Timestamptz(3)
+ createdById String @map("created_by_id") @db.Uuid
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+ updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+ project Project @relation("ArchiveSource",fields:[projectId],references:[id],onDelete:Cascade)
+ targetProject Project @relation("ArchiveTarget",fields:[targetProjectId],references:[id],onDelete:Restrict)
+ createdBy User @relation("ArchiveRuleCreatedBy",fields:[createdById],references:[id],onDelete:Restrict)
+ runs DataTransfer[]
+ @@index([enabled,nextRunAt])
+ @@index([projectId,createdAt])
+ @@map("archive_rules")
+}
