@@ -1,0 +1,63 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma generated client
+apps/api/src/generated/
+
+# Turborepo
+.turbo/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+screenshots/
+test-results/
+playwright-report/
+blob-report/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Coverage
+coverage/
+
+# Dev TLS certificates (pnpm certs:dev)
+infra/certs/
+# Monaco runtime copied by apps/web/scripts/copy-monaco.mjs
+apps/web/public/monaco/
+
+# Local proof and test logs
+/proof*.txt
+/proof*.log
+/proof*.json
+/dk*.log
+/e2e-*.log
+/pw-*.log
+.stack-build/
+
+# Documentation Open Graph images generated at build time
+/apps/web/public/docs-og/
+
+# Local publishing instructions and progress
+/AGENTS.md
+/.pg-pilot-publish/
