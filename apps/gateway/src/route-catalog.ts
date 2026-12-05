@@ -1,0 +1,60 @@
+/** Code-owned public protocol metadata, consumed by the documentation build. */
+export const GATEWAY_ROUTE_CATALOG = [
+  [
+    'GET,HEAD,POST,PATCH,DELETE',
+    '/rest/v1/:table',
+    'Project key',
+    'PostgREST table operations; grants and RLS apply',
+  ],
+  ['GET,POST', '/rest/v1/rpc/:function', 'Project key', 'SQL function invocation'],
+  [
+    'GET (WebSocket)',
+    '/realtime/v1/websocket',
+    'Project key',
+    'Realtime subscriptions; table SELECT and visibility checks',
+  ],
+  ['POST', '/storage/v1/object/:bucket/:path', 'Project key', 'Single streaming upload'],
+  ['GET,HEAD', '/storage/v1/object/:bucket/:path', 'Project key', 'Authorized download and Range'],
+  [
+    'GET,HEAD',
+    '/storage/v1/object/public/:bucket/:path',
+    'Public read',
+    'Public bucket objects only',
+  ],
+  ['POST', '/storage/v1/list/:bucket', 'Project key', 'Prefix, cursor, search, limit'],
+  ['DELETE', '/storage/v1/object/:bucket', 'Project key', 'JSON paths array, maximum 100'],
+  [
+    'POST',
+    '/storage/v1/object/copy',
+    'Project key',
+    'Same-bucket source READ and destination WRITE',
+  ],
+  ['POST', '/storage/v1/object/move', 'Project key', 'Copy plus source DELETE'],
+  ['POST', '/storage/v1/sign/:bucket', 'Project key', 'Scoped GET/PUT capability'],
+  [
+    'GET,PUT',
+    '/storage/v1/signed/:bucket/:path',
+    'Storage capability',
+    'Exact method/path/size/MIME binding',
+  ],
+  ['GET', '/storage/v1/bucket/:bucket', 'Project key', 'Nonsecret bucket metadata'],
+  ['POST', '/storage/v1/multipart/:bucket/start', 'Project key', 'Start and reserve bytes'],
+  [
+    'GET,DELETE',
+    '/storage/v1/multipart/:bucket/:session',
+    'Project identity',
+    'Resume manifest or abort',
+  ],
+  [
+    'PUT',
+    '/storage/v1/multipart/:bucket/:session/:part',
+    'Project identity',
+    'Exact-size idempotent part',
+  ],
+  [
+    'POST',
+    '/storage/v1/multipart/:bucket/:session/complete',
+    'Project identity',
+    'Validate and publish complete object',
+  ],
+] as const;
