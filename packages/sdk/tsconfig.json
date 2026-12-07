@@ -1,0 +1,15 @@
+{
+  "extends": "@pg-pilot/config/tsconfig/library.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist/types",
+    "declaration": true,
+    "declarationMap": false,
+    "emitDeclarationOnly": true,
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "moduleResolution": "bundler",
+    "module": "esnext"
+  },
+  "include": ["src"]
+}

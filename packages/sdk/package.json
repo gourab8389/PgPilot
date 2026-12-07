@@ -1,0 +1,67 @@
+{
+  "name": "@pg-pilot/js",
+  "version": "0.1.0",
+  "description": "JavaScript client for PG Pilot projects: Data API, Realtime and policy-controlled storage",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/cjs/index.cjs",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.cjs"
+    },
+    "./postgrest": {
+      "types": "./dist/types/postgrest.d.ts",
+      "import": "./dist/esm/postgrest.js",
+      "require": "./dist/cjs/postgrest.cjs"
+    },
+    "./realtime": {
+      "types": "./dist/types/realtime.d.ts",
+      "import": "./dist/esm/realtime.js",
+      "require": "./dist/cjs/realtime.cjs"
+    },
+    "./storage": {
+      "types": "./dist/types/storage.d.ts",
+      "import": "./dist/esm/storage.js",
+      "require": "./dist/cjs/storage.cjs"
+    },
+    "./gen-types": {
+      "types": "./dist/types/gen-types.d.ts",
+      "import": "./dist/esm/gen-types.js",
+      "require": "./dist/cjs/gen-types.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs && node scripts/size-check.mjs",
+    "size": "node scripts/size-check.mjs",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run --typecheck",
+    "test:stack": "node scripts/run-stack.mjs",
+    "test:browser": "playwright test --config playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@pg-pilot/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5",
+    "ws": "8.22.1"
+  }
+}
