@@ -1,0 +1,26 @@
+/*
+ * PG Pilot design tokens. Exposed to Tailwind through @theme, so they are used as utilities
+ * (rounded-lg, shadow-card, h-header, max-w-content, ...) instead of ad-hoc values.
+ *
+ * - Radius: one base value; shadcn derives sm..4xl from it in globals.css.
+ * - Shadows: soft, low-contrast elevation. Borders do most of the separation work.
+ * - Spacing: Tailwind's 0.25rem scale (p-1 = 4px, p-4 = 16px, p-6 = 24px, p-8 = 32px).
+ *   Prefer 2/3/4/6/8/12/16 steps for rhythm; layout sizes below are named tokens.
+ */
+@theme {
+  --spacing: 0.25rem;
+
+  --shadow-card: 0 1px 2px 0 oklch(0 0 0 / 0.04), 0 1px 3px 0 oklch(0 0 0 / 0.06);
+  --shadow-elevated: 0 4px 12px -2px oklch(0 0 0 / 0.08), 0 2px 4px -2px oklch(0 0 0 / 0.05);
+  --shadow-overlay: 0 16px 40px -8px oklch(0 0 0 / 0.18), 0 4px 12px -4px oklch(0 0 0 / 0.08);
+
+  /* Layout */
+  --spacing-header: 3.5rem;
+  --container-content: 72rem;
+  --container-prose: 46rem;
+  --container-form: 26rem;
+}
+
+:root {
+  --radius: 0.625rem;
+}
