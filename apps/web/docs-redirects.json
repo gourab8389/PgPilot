@@ -1,0 +1,27 @@
+[
+  {
+    "source": "/docs/introduction",
+    "destination": "/docs",
+    "permanent": true
+  },
+  {
+    "source": "/docs/quickstart",
+    "destination": "/docs/getting-started/quickstart",
+    "permanent": true
+  },
+  {
+    "source": "/docs/api",
+    "destination": "/docs/reference/api",
+    "permanent": true
+  },
+  {
+    "source": "/pricing",
+    "destination": "/docs/getting-started/limits-quotas",
+    "permanent": true
+  },
+  {
+    "source": "/docs/getting-started/pricing-limits",
+    "destination": "/docs/getting-started/limits-quotas",
+    "permanent": true
+  }
+]

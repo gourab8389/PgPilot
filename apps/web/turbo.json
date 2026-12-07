@@ -1,0 +1,17 @@
+﻿{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs-content/**",
+        "$TURBO_ROOT$/packages/types/src/**",
+        "$TURBO_ROOT$/packages/sdk/src/**",
+        "$TURBO_ROOT$/apps/api/src/**",
+        "$TURBO_ROOT$/apps/agent/src/**",
+        "$TURBO_ROOT$/apps/gateway/src/**"
+      ],
+      "outputs": [".next/**", "!.next/cache/**", "public/docs-og/**"]
+    }
+  }
+}
