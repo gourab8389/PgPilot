@@ -1,0 +1,40 @@
+# Install dependencies and generate build output inside the image.
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.stack-build
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+apps/api/src/generated
+apps/web/public/monaco
+apps/web/public/docs-og
+
+# Local credentials and development certificates must not enter build contexts.
+.env*
+**/.env*
+!.env.example
+!**/.env.example
+infra/certs
+.aws
+.codex
+.agents
+
+# Local test output and temporary proof files.
+**/screenshots
+**/test-results
+**/playwright-report
+**/blob-report
+**/*.log
+/proof*.txt
+/proof*.json
+**/*.tmp
+**/*.bak
+
+# Repository metadata and editor state.
+.git
+.idea
+.vscode
+**/.DS_Store
+**/Thumbs.db

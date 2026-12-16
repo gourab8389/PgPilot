@@ -1,0 +1,90 @@
+# Local development dependencies for PG Pilot.
+# Usage: pnpm infra:up / pnpm infra:down (data persists in named volumes).
+# Postgres and Redis use non-standard host ports (5434 / 6389) to avoid clashing
+# with other local stacks. Override if needed, e.g.
+#   POSTGRES_PORT=5435 REDIS_PORT=6390 pnpm infra:up
+name: spernix-dev
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: spernix-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spernix
+      POSTGRES_PASSWORD: spernix
+      POSTGRES_DB: spernix_meta
+    ports:
+      - '${POSTGRES_PORT:-5434}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U spernix -d spernix_meta']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7
+    container_name: spernix-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6389}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    # minio/minio is no longer published on Docker Hub; Chainguard maintains an
+    # up-to-date build of upstream MinIO. Its public registry only exposes the
+    # "latest" and "latest-dev" tags (no version tags), so it cannot be pinned
+    # to a release tag here. Pin by digest (image@sha256:...) if reproducibility
+    # becomes important.
+    image: cgr.dev/chainguard/minio:latest
+    container_name: spernix-minio
+    restart: unless-stopped
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: spernix
+      MINIO_ROOT_PASSWORD: spernix-dev-secret
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: spernix-mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+    volumes:
+      - mailpit-data:/data
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  mailpit-data:
