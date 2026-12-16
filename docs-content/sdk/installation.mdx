@@ -1,0 +1,36 @@
+---
+title: 'Install and set up the SDK'
+description: 'Use the built @pg-pilot/js package without assuming registry publication.'
+order: 1
+section: 'SDK'
+---
+
+## The package
+
+`@pg-pilot/js` provides typed Data API queries, realtime channels, and storage operations. Version 0.1.0 builds ESM, CommonJS, and a browser bundle with no runtime dependencies. Public registry availability is not promised by this repository; use the built workspace package or a packed artifact supplied by your installation.
+
+From a PG Pilot checkout, these illustrative build commands produce the package artifact. They are development commands, not a hosted service or a new PG Pilot CLI product.
+
+```bash illustrative
+pnpm --filter @pg-pilot/js build
+cd packages/sdk
+pnpm pack
+```
+
+Install the generated package archive into your application with its package manager. Inside the monorepo, another workspace can depend on `@pg-pilot/js` using a workspace dependency. Keep package versions and your lockfile under version control.
+
+## Make a first read
+
+Copy the project gateway URL and anon key from the API tab. Enable the Data API, grants, and RLS policies before making application calls. This read is executed against the docs verification project.
+
+```javascript verify=sdk-setup filename="setup.mjs" {1}
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const result = await client.from('posts').select('id, title').limit(5);
+if (result.error) throw result.error;
+if (!Array.isArray(result.data)) throw new Error('Expected rows');
+```
+
+Never use a database connection string as the project HTTP URL. Server environment access shown here is not a suggestion to expose private variables to browser code: only an anon key belongs in a public frontend configuration.
+
+Continue with [client options](/docs/sdk/create-client), [querying](/docs/sdk/querying), or [the quickstart](/docs/getting-started/quickstart).

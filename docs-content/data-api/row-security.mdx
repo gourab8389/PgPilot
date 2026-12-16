@@ -1,0 +1,41 @@
+---
+title: 'Grants and row security'
+description: 'Keep database privileges and per-row policies explicit.'
+order: 4
+section: 'Data API'
+---
+
+## Two checks, two purposes
+
+A table grant decides whether a database role may run `SELECT`, `INSERT`, `UPDATE`, or `DELETE`. Row-level security decides which rows that operation can affect. You usually need both. With RLS enabled and no applicable policy, PostgreSQL denies row access. With RLS disabled, a granted operation can apply to every row.
+
+In the API tab, grant only the required operations to `anon` or `authenticated`. The platform's database roles are namespaced per project; do not assume global PostgreSQL roles named `anon` or `authenticated` exist.
+
+<Callout type="danger" title="The server key bypasses RLS">
+  A successful test using `service_role` does not prove an anon or user request is safe. Test with
+  the exact role and user identity that the application will use.
+</Callout>
+
+## A user-owned table
+
+Enable the Data API first so its helper functions exist. This illustrative migration is for a project using trusted authenticated JWTs whose `sub` values identify users. Run it in read-write mode or your migration tool; it creates a new table.
+
+```sql illustrative
+CREATE TABLE public.notes (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  owner text NOT NULL DEFAULT auth.uid(),
+  body text NOT NULL
+);
+ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_notes ON public.notes
+  USING (owner = auth.uid())
+  WITH CHECK (owner = auth.uid());
+```
+
+Then grant the authenticated role the intended operations through the API tab. `auth.uid()` returns text from the JWT `sub`; choose a compatible column type. `auth.role()` returns the public role label, while `auth.jwt()` returns the claim object.
+
+## Test the boundary
+
+Use two different user JWTs. A row created as Alice should be inaccessible to Bob. Test reads and writes separately, including updates that try to change ownership. An empty SELECT result can be the correct denial; a forbidden insert commonly becomes a PostgreSQL privilege or policy error.
+
+Do not reuse this policy blindly for shared workspaces or team membership. Those models need explicit tables and policies of their own. See [storage policies](/docs/storage/access-policies) for the separate, simpler object-policy model.

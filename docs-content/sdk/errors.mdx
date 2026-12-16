@@ -1,0 +1,38 @@
+---
+title: 'Errors and retries'
+description: 'Choose result handling and retry only operations safe to repeat.'
+order: 7
+section: 'SDK'
+---
+
+## Result handling
+
+REST builders return data, error, count, status, and statusText. Storage methods return data/error; an error still carries its HTTP status. `SpernixError` includes code, message, status, hint, details, and requestId. A network failure has status zero.
+
+This executed read shows a query-level exception preference. A production error report should record code and request ID, not keys or full URLs containing personal filters.
+
+```javascript verify=sdk-error-handling
+import { createClient, isSpernixError } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+try {
+  const result = await client.from('posts').select('id').limit(1).throwOnError();
+  if (result.error) throw result.error;
+} catch (error) {
+  if (isSpernixError(error)) throw new Error(`Docs request failed with code ${error.code}`);
+  throw error;
+}
+```
+
+Use a client-wide throwOnError option when all calls should throw, or a query-level method for one builder. Otherwise check error before reading data.
+
+## Read retries
+
+GET and HEAD can retry transient network failures and 429, 502, 503, or 504 responses. Defaults allow two extra attempts, with a 300-ms base delay, a 3,000-ms ceiling, and jitter. Retry-After influences the wait within the configured maximum. Set retry to false to disable retries or provide explicit retry options.
+
+## Write uncertainty
+
+Writes do not retry automatically. Even an upsert can repeat generated defaults or trigger effects. Opt in using `idempotent()` for a query or `retry.writes: true` only after establishing that replay is safe for the application's operation.
+
+Aborting a client request does not prove that a database write never committed. For storage, explicit abort attempts multipart cleanup; network failure preserves parts for resume. See [storage upload semantics](/docs/storage/uploading).
+
+The generated [error reference](/docs/reference/errors) covers repository-owned codes and HTTP mappings. Native PostgreSQL/PostgREST codes may include additional values.

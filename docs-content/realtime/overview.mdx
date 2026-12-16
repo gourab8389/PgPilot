@@ -1,0 +1,26 @@
+---
+title: 'Realtime overview'
+description: 'Receive database change notifications and refetch when continuity breaks.'
+order: 1
+section: 'Realtime'
+---
+
+## Changes for an active connection
+
+Realtime sends INSERT, UPDATE, and DELETE notifications for tables you explicitly publish. Use it to update a visible list, show that new data is available, or invalidate an application cache. It is not a durable queue or an audit history.
+
+The current engine uses PostgreSQL triggers and LISTEN/NOTIFY. Notifications contain a table, operation, and primary key; the gateway asks the agent to read visible row data under each subscriber's role before delivering it. This avoids treating every database change as public data.
+
+## Before subscribing
+
+Enable the Data API, choose the table's read grants and RLS policies, then enable realtime and publish that table in the API tab. A published table must have a primary key. Merely subscribing to an arbitrary table name does not publish it.
+
+Use a project key or a trusted authenticated user JWT. The gateway verifies the credential when opening the WebSocket. Dashboard session cookies do not authorize an application realtime connection.
+
+<Callout type="warning" title="Refetch after a disconnect">
+  Events are at most once with no replay. Changes while your client or the upstream listener is
+  disconnected can be lost. Use the SDK's onReconnect hook to reload the state your application
+  displays.
+</Callout>
+
+Read [subscribing](/docs/realtime/subscribing) for lifecycle code, [row security](/docs/realtime/row-security) for visibility rules, and [delivery guarantees](/docs/realtime/delivery-guarantees) before relying on event order.

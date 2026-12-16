@@ -1,0 +1,41 @@
+---
+title: 'Realtime with the SDK'
+description: 'Use channels with explicit lifecycle and refetch behavior.'
+order: 4
+section: 'SDK'
+---
+
+## Start from a normal read
+
+The SDK's realtime client is created lazily. Ordinary REST calls do not require a WebSocket implementation. Enable realtime for a primary-key table, publish it, and configure SELECT grants and RLS before subscribing.
+
+A channel groups listeners; it is not a private authorization namespace. The credential and database policies decide which rows can be delivered.
+
+## Handle three responsibilities
+
+Your application needs an initial query, a change handler, and a reconnect refetch. This illustrative lifecycle belongs inside an application component or service that owns its rendering and cleanup.
+
+```javascript illustrative
+const channel = client
+  .channel('post-list')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, (payload) => {
+    if (payload.truncated) void refetchPosts();
+    else applyVisibleChange(payload);
+  })
+  .onReconnect(() => {
+    void refetchPosts();
+  })
+  .subscribe((status, error) => updateConnectionStatus(status, error));
+
+function stopListening() {
+  client.removeChannel(channel);
+}
+```
+
+`payload` contains eventType, schema, table, new, old, commitSeq, and truncated. For DELETE, new is null; old is only the primary key. For INSERT and UPDATE, delivery depends on a current row-visibility read. Do not treat payloads as a replayable transaction log.
+
+## Configure only what you need
+
+Realtime options can inject WebSocket and adjust heartbeat intervals/timeouts, subscription acknowledgement timeout, and reconnect backoff. Fatal authentication or protocol close codes stop retrying; repeatedly opening a bad connection is not a recovery strategy.
+
+Changing `client.auth` reconnects with the new token. Refetch afterward because events during the gap are not replayed. See [delivery guarantees](/docs/realtime/delivery-guarantees), [filters](/docs/realtime/filters), and [runtime differences](/docs/sdk/runtimes).

@@ -1,0 +1,41 @@
+---
+title: 'TypeScript and generated types'
+description: 'Use schema-aware builders and understand OpenAPI inference limits.'
+order: 8
+section: 'SDK'
+---
+
+## Add a database type
+
+The client accepts a database type parameter. Simple selects infer a pick of known row columns, and insert/update builders use the generated input types. Untyped use remains available when no database type is supplied.
+
+This illustrative application module assumes that database.types.ts has been generated for the same project and committed or built according to your migration workflow.
+
+```typescript illustrative
+import { createClient } from '@pg-pilot/js';
+import type { Database } from './database.types';
+const client = createClient<Database>(projectUrl, anonKey);
+const result = await client.from('posts').select('id, title');
+if (result.error) throw result.error;
+```
+
+## Generate from the running schema
+
+The package's gen-types entry can fetch PostgREST OpenAPI through the gateway and produce a Database type. Read it with a server-only service-role key so the description includes the intended schema surface. The Data API must be enabled and its schema cache current.
+
+This illustrative local build script writes a type artifact; its file destination is part of your application repository, not a browser action.
+
+```javascript illustrative
+import { writeFile } from 'node:fs/promises';
+import { fetchOpenApi, generateTypes } from '@pg-pilot/js/gen-types';
+const spec = await fetchOpenApi(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_SERVICE_KEY);
+await writeFile('database.types.ts', generateTypes(spec), 'utf8');
+```
+
+There is also a repository development helper under packages/sdk/scripts/gen-types.mjs. That helper is not a promised installed PG Pilot CLI product.
+
+## Review conservative inference
+
+PostgREST OpenAPI cannot express every PostgreSQL detail. Columns with defaults are treated conservatively for nullability, views can appear under Tables, and function return types can be unknown. Complex embedded selects, JSON paths, or aliases may fall back to looser record types.
+
+Types do not replace runtime authorization or input validation. Regenerate after migrations, review the diff, and test that application assumptions match the actual schema. Do not put a service-role key into a frontend build just to generate types there.

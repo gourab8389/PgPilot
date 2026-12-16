@@ -1,0 +1,34 @@
+---
+title: 'Auth tokens and setSession'
+description: 'Install an existing user JWT without inventing a hosted auth flow.'
+order: 6
+section: 'SDK'
+---
+
+## This is token state, not an auth service
+
+The SDK can use a trusted authenticated project JWT in place of the anon key for application requests. It does not sign up users, check passwords, refresh sessions, send magic links, or issue that JWT.
+
+The project's dashboard account authentication is a different system. Signing into the PG Pilot dashboard does not automatically create an application's user session. A hosted end-user authentication service is [coming soon](/docs/coming-soon).
+
+## Install and clear a token
+
+This executed example changes only in-memory SDK state; it does not issue a token or print its contents.
+
+```javascript verify=sdk-auth-session
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+client.auth.setSession({ access_token: process.env.SPERNIX_USER_JWT });
+if (!client.auth.getSession()) throw new Error('Session was not installed');
+client.auth.setAccessToken(process.env.SPERNIX_USER_JWT);
+client.auth.clearSession();
+if (client.auth.getSession() !== null) throw new Error('Session was not cleared');
+```
+
+`setSession` accepts either a token string or an access_token object. `setAccessToken(null)` also clears the token. The optional `accessToken` client option sets the initial value. These methods are synchronous and do not return a login result.
+
+## Own the lifecycle
+
+Your trusted issuer must sign for this project, choose a meaningful sub, and set an expiry. The application owns secure persistence, refresh or reauthentication, and logout behavior. The platform's current public API does not expose a general end-user token issuance or signing-secret export endpoint.
+
+Changing the token reconnects realtime, so refetch the displayed data after resubscription. In a multi-user server, avoid one shared mutable client whose token changes between requests. See [authentication and keys](/docs/data-api/authentication) for role boundaries.

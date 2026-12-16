@@ -1,0 +1,28 @@
+---
+title: 'Performance tips'
+description: 'Measure database work, response size, and service startup separately.'
+order: 13
+section: 'Data API'
+---
+
+## Begin with the query
+
+Request the columns and rows the screen needs. Add indexes that support real filters and ordering, then inspect execution plans with representative data. Increasing an HTTP timeout does not make a table scan efficient.
+
+A small page with an exact count can still perform substantial database work. Use planned or estimated counts where an approximation is acceptable, and avoid an exact total on every refresh of a busy list.
+
+## Separate three costs
+
+Measure database execution, response transfer, and client rendering separately. The Data API may also need to start PostgREST after the idle timeout. That first request is different from a steady-state request to an already running service.
+
+Embedded resources can reduce network round trips, but a deep embedding is not automatically cheaper than two well-chosen queries. RLS policies and their supporting indexes are part of query performance too.
+
+## Tune the service with evidence
+
+Tracked agent defaults give Starter PostgREST one CPU and an eight-connection pool; Dedicated gets two CPUs and twenty connections. Runtime thread settings follow the CPU allowance. Operators should raise CPU when the process is CPU-bound and grow the pool only when PostgreSQL has spare connection and execution capacity.
+
+A development run recorded 475.4 requests per second at the tracked one-CPU Starter setting. The 833.1 result used a two-CPU override and benchmark request limits. These shared-desktop observations are not a production service-level guarantee.
+
+## Protect the database
+
+Keep a connection reserve for maintenance and realtime. Use [pooling](/docs/database/connecting) for application drivers, but do not confuse a driver pool with PostgREST's own pool. Read the [limits reference](/docs/reference/limits) before changing application concurrency or asking an operator to increase a cap.

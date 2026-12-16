@@ -1,0 +1,30 @@
+---
+title: 'Delivery guarantees'
+description: 'Understand at-most-once delivery, ordering, gaps, and current-row reads.'
+order: 4
+section: 'Realtime'
+---
+
+## At most once, with no replay
+
+A connected subscriber receives an event once or not at all. The service does not store a replay log or a durable client cursor. Offline changes, upstream listener gaps, service restarts, and connection-limit refusals can all create a gap.
+
+Use notifications to maintain a responsive view, not to settle a payment, run a one-time background job, or construct an audit ledger. Those tasks need durable database state or another delivery mechanism.
+
+## Ordering has a boundary
+
+Events for one project reach one connection in the order PostgreSQL delivered its notifications. Different tables share that connection order. There is no ordering guarantee across projects or reconnects.
+
+`commitSeq` is a counter for the current upstream stream. It can restart when the agent restarts. It helps diagnose order within a connection; it is not a resume token or a permanent transaction identifier.
+
+## Payloads reflect a later read
+
+The gateway checks visibility by reading the row when it delivers the event, rather than storing the row image at commit time. Two fast updates can therefore both carry the newer row. If a row is deleted before its INSERT or UPDATE visibility read, the earlier event may not be delivered.
+
+UPDATE and DELETE `old` values contain only the primary key. DELETE has `new: null`. When a new row exceeds the payload cap, `truncated: true` means that the client must fetch the row itself.
+
+## Reconcile deliberately
+
+Refetch after every socket reconnect and server reconnect hint. The SDK runs onReconnect hooks after resubscription acknowledgement. Reconcile by primary key and use the database as the source of truth; do not increment counters blindly for each event and assume no event was missed.
+
+TRUNCATE is not published. Full-table operations and administrative changes may require an explicit application refresh.

@@ -1,0 +1,31 @@
+---
+title: 'Data API errors'
+description: 'Separate SQL failures, authorization failures, and transport uncertainty.'
+order: 10
+section: 'Data API'
+---
+
+## Read the structured error
+
+The SDK returns a `SpernixError` in `error` rather than throwing by default. It includes a stable code, HTTP status, message, optional hint and details, and the gateway request ID. `throwOnError` changes that behavior when exception-based handling fits your application.
+
+PostgreSQL and PostgREST codes pass through. For example, `23505` identifies a uniqueness violation, `42501` a privilege failure, and `PGRST116` a singular-result problem. The generated [error reference](/docs/reference/errors) lists codes owned by this repository; PostgreSQL can return other native codes too.
+
+## Distinguish common outcomes
+
+| Outcome                      | What to check                                                |
+| ---------------------------- | ------------------------------------------------------------ |
+| 401                          | Project key or user JWT, expiry, project URL, and rotation   |
+| 403 or a SQL privilege error | Table grants and operation privileges                        |
+| Empty successful SELECT      | Filters and RLS visibility, not only whether rows exist      |
+| 413                          | Request or response limits and requested columns             |
+| 429                          | Retry-After and per-project/per-key limits                   |
+| 503 or 504                   | Project state, service startup, upstream health, and timeout |
+
+A query that expects exactly one row can fail when it matches none or several. Use `maybeSingle()` only when zero rows is valid; it still reports an error for multiple rows.
+
+## Keep failure reports safe
+
+Record the error code, status, and request ID in your support tooling. Avoid logging a whole request URL when filters contain personal data. Never log project keys or a service-role credential.
+
+A network error on a write does not prove the write was rolled back. Before retrying, reconcile by an application identifier or use a transaction/function designed for replay. See [SDK retries](/docs/sdk/errors) and [rate limits](/docs/data-api/rate-limits).

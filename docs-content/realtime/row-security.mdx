@@ -1,0 +1,31 @@
+---
+title: 'Row security and realtime'
+description: 'Keep visible rows private and understand DELETE metadata.'
+order: 6
+section: 'Realtime'
+---
+
+## Visibility is checked per subscriber
+
+For INSERT and UPDATE, the gateway asks the agent to SELECT the row using the subscriber's namespaced database role. PostgreSQL grants and RLS apply to that read. A row that the role cannot SELECT is not delivered to that subscriber.
+
+The user identity comes from the verified project-signed JWT, not from a channel name or a client filter. See [Data API authentication](/docs/data-api/authentication) for the current trusted-issuer requirement.
+
+## Publishing is not permission
+
+Enabling realtime for a table creates the publication trigger and lets a client ask to subscribe. It does not grant SELECT. Choose table grants and RLS policies first, then test both a permitted user and a different user who should not see the row.
+
+A service-role subscriber bypasses RLS. Keep that credential on trusted servers; do not use it in a browser to make a subscription appear to work.
+
+<Callout type="warning" title="DELETE is different">
+  A deleted row cannot be reread under its old RLS policy. DELETE events carry the primary key only
+  and are delivered to roles with table SELECT privilege. Do not put sensitive information into a
+  primary key or assume DELETE metadata follows the same per-row visibility check as INSERT and
+  UPDATE.
+</Callout>
+
+## Prefer reconciliation to assumptions
+
+On reconnect, rerun the same authorized query the screen uses initially. Remove rows that are no longer visible and replace changed rows by primary key. A client can lose access because a policy, grant, token, or row changed while the socket was disconnected.
+
+The same principle applies to fast updates: an event is a change hint backed by a current visibility read, not an immutable historical row image. Read [delivery guarantees](/docs/realtime/delivery-guarantees) for the exact ordering and gap model.

@@ -1,0 +1,29 @@
+---
+title: 'Rate limits'
+description: 'Use shared request budgets and Retry-After to control bursts.'
+order: 12
+section: 'Data API'
+---
+
+## Project and key budgets
+
+The gateway enforces both a project-wide budget and a budget for each verified key. Defaults are 6,000 requests per minute per project and 3,000 per minute per key. These are fixed-window counters shared through Redis, not a client-side approximation.
+
+The stricter counter wins. Creating another key does not remove the project's shared budget. Storage has independent counters with the same defaults. Operators can tune gateway configuration; the [generated limits reference](/docs/reference/limits) describes tracked defaults rather than a guaranteed requests-per-second throughput.
+
+## Respond to 429
+
+A refused request returns 429 and Retry-After. Pause until the indicated retry window, add jitter where several clients may restart together, and reduce the number of repeated or overlapping requests. The SDK retries eligible transient read failures with bounded backoff; see [SDK errors and retries](/docs/sdk/errors).
+
+Do not retry an uncertain insert just because its response was delayed. A successful write followed by a dropped connection can look like a failed attempt from the caller's side.
+
+## Reduce unnecessary traffic
+
+Fetch only displayed columns, use sensible page sizes, and cache data according to your application's correctness requirements. Realtime notifications can tell you when to refetch, but they are not a durable event log and should not become an unbounded refetch loop.
+
+<Callout type="note" title="Benchmark configuration is different">
+  The recorded 833.1 requests-per-second development benchmark used a two-CPU Starter override and
+  raised rate budgets. It is not the tracked Starter default or a sustained plan promise.
+</Callout>
+
+Connection limits, response caps, and query timeouts apply in addition to request budgets. A client can stay under its request count while still needing a more selective query.

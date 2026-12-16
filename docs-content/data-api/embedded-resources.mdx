@@ -1,0 +1,47 @@
+---
+title: 'Read related resources'
+description: 'Use database foreign keys to select related data in one request.'
+order: 8
+section: 'Data API'
+---
+
+## Relationships come from the schema
+
+PostgREST discovers relationships from PostgreSQL foreign keys. Embedded selects can return a row and its related records in one HTTP request. They are useful when an application would otherwise fetch each related row separately.
+
+This illustrative schema belongs in a migration, not in a browser request. It establishes the relationship used by the query below.
+
+```sql illustrative
+CREATE TABLE public.authors (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL
+);
+CREATE TABLE public.articles (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  author_id bigint REFERENCES public.authors(id),
+  title text NOT NULL
+);
+```
+
+Grant SELECT on both tables to the intended role, add the required RLS policies, and reload the schema cache. An embedding does not bypass either table's security rules.
+
+## Select an embedding
+
+The following application example is illustrative because it depends on the migration and access decisions above.
+
+```javascript illustrative
+const result = await client
+  .from('articles')
+  .select('id, title, authors(id, name)')
+  .order('id')
+  .limit(20);
+if (result.error) throw result.error;
+```
+
+If several foreign keys point to the same table, use PostgREST's explicit relationship selection rather than relying on an ambiguous name. Check the actual foreign-key names in your schema browser.
+
+## Know the result shape
+
+One-to-one and many-to-one embeddings produce an object or null; one-to-many embeddings produce arrays. RLS may hide related rows even when the parent row is visible. Do not interpret every empty embedding as a missing foreign key.
+
+The SDK's simple column selects can infer precise row picks. Complex embedded selects fall back to a looser record shape; define and validate application-specific types when needed. See [querying with the SDK](/docs/sdk/querying).

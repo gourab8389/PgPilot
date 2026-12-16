@@ -1,0 +1,80 @@
+---
+title: 'createClient options'
+description: 'Configure HTTP, schema selection, retries, auth tokens, and realtime.'
+order: 2
+section: 'SDK'
+---
+
+## Choose the project URL
+
+Create one client for a project and runtime. Pass the base gateway URL, without `/rest/v1` or `/storage/v1`, and a project key. URL normalization preserves a local `/p/PROJECT_REF` path while removing a trailing slash.
+
+This executed sample uses a custom fetch and explicitly chosen retry behavior. It does not print credentials or request URLs.
+
+```javascript verify=sdk-client-options
+import { createClient } from '@pg-pilot/js';
+let requests = 0;
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY, {
+  schema: 'public',
+  headers: { 'x-client-info': 'docs-example' },
+  fetch: (input, init) => {
+    requests += 1;
+    return fetch(input, init);
+  },
+  retry: { retries: 1, baseDelayMs: 100, maxDelayMs: 500 },
+});
+const result = await client.from('posts').select('id').limit(1);
+if (result.error) throw result.error;
+if (requests < 1) throw new Error('Custom fetch was not used');
+```
+
+## HTTP options
+
+<ApiTable
+  rows={[
+    {
+      name: 'schema',
+      type: 'string',
+      required: false,
+      description: 'Exposed schema for Data API profile headers; public by default.',
+    },
+    {
+      name: 'headers',
+      type: 'record of strings',
+      required: false,
+      description: 'Additional HTTP headers; never put service secrets into a browser client.',
+    },
+    {
+      name: 'fetch',
+      type: 'fetch-compatible function',
+      required: false,
+      description: 'Inject a transport implementation.',
+    },
+    {
+      name: 'throwOnError',
+      type: 'boolean',
+      required: false,
+      description: 'Throw SpernixError rather than returning it in error.',
+    },
+    {
+      name: 'retry',
+      type: 'retry options or false',
+      required: false,
+      description: 'Configure retries/backoff; writes are not retried by default.',
+    },
+    {
+      name: 'accessToken',
+      type: 'string',
+      required: false,
+      description: 'Initial trusted authenticated user JWT.',
+    },
+  ]}
+/>
+
+The root client also accepts `WebSocket` and `realtime` options. Node 20 needs a WebSocket implementation for realtime, but HTTP queries do not. Heartbeat, subscription timeout, and reconnect options affect channel behavior; they do not create replay guarantees.
+
+## Keep state scoped correctly
+
+For a server handling requests from different users, do not mutate one global client's auth token for every request. Create a request-scoped client or another isolation strategy. In a browser, [setSession](/docs/sdk/auth) updates the active identity and reconnects realtime with that token.
+
+The `schema` option selects a schema; there is no invented `client.schema()` builder method. See [runtime support](/docs/sdk/runtimes) and [errors](/docs/sdk/errors) for practical constraints.

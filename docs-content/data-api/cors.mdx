@@ -1,0 +1,30 @@
+---
+title: 'Configure CORS'
+description: 'Allow browser origins without treating CORS as authentication.'
+order: 11
+section: 'Data API'
+---
+
+## Origins are exact
+
+Configure CORS origins in **API > Data API**. An origin includes scheme, host, and port. A local frontend on one port is a different origin from the gateway on another port. Keep the list limited to the applications that should call the project from a browser.
+
+The gateway allows an exact matching origin or the wildcard when explicitly configured. Requests without a browser Origin header are still subject to normal authentication, grants, policies, and rate limits.
+
+<Callout type="warning" title="CORS does not authorize a request">
+  A command-line client does not need browser CORS permission. Restrict access with credentials,
+  table privileges, RLS, and storage policies. CORS only controls which browser origins may read a
+  response.
+</Callout>
+
+## Preflights and response headers
+
+Browser requests with project credentials and JSON often require an OPTIONS preflight. The gateway handles preflights and permits the credential and profile headers used by the SDK. It exposes pagination headers, request IDs, retry information, and other allowed response metadata.
+
+Use the project gateway directly from the browser. Do not expose a private PostgREST or storage-engine address to solve a CORS failure.
+
+## Diagnose a blocked request
+
+Check that the configured origin exactly matches the address bar, including HTTP versus HTTPS and the development port. Then inspect both the OPTIONS request and the actual request in browser developer tools. A CORS error can hide an underlying API failure from browser JavaScript, so compare with a safely authenticated server-side request.
+
+The same project-origin configuration is reused by key-authenticated [storage routes](/docs/storage/overview). Public storage URLs deliberately allow public reads; they do not grant write permissions to a browser origin.

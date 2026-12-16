@@ -1,0 +1,37 @@
+---
+title: 'Read and filter rows'
+description: 'Select columns, combine filters, and order results deliberately.'
+order: 5
+section: 'Data API'
+---
+
+## Start with the columns you need
+
+A Data API table read is a GET request under `/rest/v1`. The SDK builds that request for you. Limit returned columns to avoid sending unused or sensitive data; a policy should protect access, while a narrow select keeps responses small.
+
+This executable sample uses the public-row policy of the disposable docs fixture.
+
+```javascript verify=sdk-data-read
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const result = await client
+  .from('posts')
+  .select('id, title, views')
+  .gte('views', 0)
+  .order('id', { ascending: true })
+  .range(0, 9);
+if (result.error) throw result.error;
+if (!Array.isArray(result.data)) throw new Error('Expected a row array');
+```
+
+## Combine filters
+
+Each chained filter adds a condition. Filters are ANDed by default. Use `or()` for an explicit alternative and `not()` to negate a condition. `is('body', null)` checks SQL NULL; it is different from comparing a column to the text `null`.
+
+Prefer typed methods for common comparisons. `filter()` exposes additional supported PostgREST operators when needed. JSON-path selects, array operators, and embedded resources depend on the underlying column types and relationships.
+
+## Stable pages
+
+Always choose an order when results must be repeatable. For timestamp ordering, add a unique tie-breaker such as `id`. A row can move between offset pages if another client writes between requests; use an application cursor strategy for changing feeds.
+
+An empty array is a valid response. It can mean no matching data or that RLS hides matching rows. Use [single and maybeSingle](/docs/sdk/querying) only when your application expects at most one row, and read [pagination and counts](/docs/data-api/pagination) before building large lists.

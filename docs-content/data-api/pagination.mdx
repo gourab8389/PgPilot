@@ -1,0 +1,38 @@
+---
+title: 'Pagination and counts'
+description: 'Use bounded pages, inclusive ranges, and deliberate count strategies.'
+order: 9
+section: 'Data API'
+---
+
+## Bound every list
+
+The project max-row setting caps responses, but applications should request a smaller page size. Stable ordering matters: without an ORDER BY, PostgreSQL does not promise a repeatable row order.
+
+SDK `range(from, to)` is zero-based and includes both endpoints. `range(0, 9)` requests ten rows. It maps to offset and limit query parameters rather than adding a special Range header.
+
+```javascript verify=sdk-data-pagination
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const page = await client
+  .from('posts')
+  .select('id, title', { count: 'exact' })
+  .order('id')
+  .range(0, 9);
+if (page.error) throw page.error;
+if (page.count === null || page.data.length > 10) throw new Error('Invalid page result');
+const countOnly = await client.from('posts').select('id', { count: 'exact', head: true });
+if (countOnly.error) throw countOnly.error;
+```
+
+## Choose the cost of counting
+
+`exact` counts matching rows accurately. `planned` uses PostgreSQL's estimate. `estimated` lets PostgREST choose between an exact result and an estimate. Large exact counts can be expensive even when the visible page contains only a few rows.
+
+A HEAD request asks for metadata without returning the row body. The SDK exposes the count separately from `data`; do not assume a missing response body means there are no matching rows.
+
+## Changing datasets
+
+Offset pages can shift when rows are inserted or removed between requests. For a live feed, consider a keyset pattern such as `id > lastSeenId` with ascending `id` order. Your application owns the cursor representation; there is no invented SDK cursor method for table queries.
+
+Storage uses a separate opaque [listing cursor](/docs/storage/buckets), so do not interchange a storage cursor and a database offset.

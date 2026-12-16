@@ -1,0 +1,39 @@
+---
+title: 'Authentication and project keys'
+description: 'Understand anon, service_role, authenticated JWTs, and rotation.'
+order: 3
+section: 'Data API'
+---
+
+## Project credentials
+
+An `anon` key identifies a project and selects its public database role. It is suitable for browser applications only when grants and RLS restrict access correctly. An anon key is not a user identity.
+
+A `service_role` key selects a privileged project role that bypasses RLS. Keep it in a server-side environment. Never embed it in a browser bundle, a public document, an image URL, or application logs. The SDK warns when it sees this role in a browser, but a warning is not an authorization boundary.
+
+Both keys are signed project JWTs. They remain stable until rotation and currently have a ten-year expiry. Use rotation to revoke an exposed key; do not rely on that long expiry as a security practice.
+
+## Send a credential
+
+The following read is executed against the disposable docs project in sample verification. The environment contains the project's actual gateway URL and anon key, not values checked into documentation.
+
+```bash verify=curl-auth-read
+curl --fail --silent --show-error "$SPERNIX_PROJECT_URL/rest/v1/posts?select=id,title&limit=1" -H "apikey: $SPERNIX_ANON_KEY"
+```
+
+When both headers are supplied, `Authorization: Bearer ...` takes precedence over `apikey`. A user JWT can therefore travel with an anon project key. An invalid bearer token does not silently fall back to the anon key.
+
+## Authenticated user JWTs
+
+The gateway also accepts an HS256 JWT signed with the project's signing secret, containing `role: authenticated`, a useful `sub`, and an unexpired `exp`. The SDK can install that JWT with [setSession](/docs/sdk/auth). This is an integration with a trusted issuer, not a hosted signup or refresh flow.
+
+<Callout type="note" title="Signing setup is an operator concern">
+  The current dashboard API reveals anon and service-role keys, not a public end-user JWT issuance
+  endpoint or signing-secret export. Arrange a trusted backend or operator-issued token before using
+  user-specific policies. Do not send the signing secret to a browser. A hosted end-user auth
+  service is [coming soon](/docs/coming-soon).
+</Callout>
+
+## Rotate keys
+
+An owner or admin can rotate project API keys with typed project-name confirmation. Rotation changes both keys and invalidates signed storage capabilities. Gateway cache invalidation is immediate when delivered, with a short cache lifetime as fallback. Update server secrets and browser configuration, then reconnect realtime clients with fresh credentials.

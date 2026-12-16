@@ -1,0 +1,77 @@
+---
+title: 'Storage with the SDK'
+description: 'Use bucket clients for objects, capabilities, and resumable transfers.'
+order: 5
+section: 'SDK'
+---
+
+## The bucket client
+
+`client.storage.from(bucket)` selects the friendly bucket name shown in the dashboard. It does not create a bucket. Private buckets start with all rules set to NONE; choose [access policies](/docs/storage/access-policies) first.
+
+The methods are upload, download, list, remove, copy, move, createSignedUrl, createSignedUploadUrl, uploadToSignedUrl, getPublicUrl, and getBucket. Async methods return data/error and honor throwOnError.
+
+## Copy, move, list, and remove
+
+This executed example uses an OWNER_ONLY bucket with an Alice JWT. It tracks the current complete paths so cleanup does not try to delete a path that move already removed.
+
+```javascript verify=sdk-storage-methods
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+client.auth.setSession(process.env.SPERNIX_USER_JWT);
+const files = client.storage.from(process.env.PRIVATE_BUCKET);
+const prefix = `docs-methods-${Date.now()}`;
+const paths = [`${prefix}.txt`];
+const uploaded = await files.upload(paths[0], new Blob(['SDK storage'], { type: 'text/plain' }));
+if (uploaded.error) throw uploaded.error;
+try {
+  const info = await files.getBucket();
+  if (info.error) throw info.error;
+  const copied = await files.copy(paths[0], `${prefix}-copy.txt`);
+  if (copied.error) throw copied.error;
+  paths.push(`${prefix}-copy.txt`);
+  const moved = await files.move(paths[1], `${prefix}-moved.txt`);
+  if (moved.error) throw moved.error;
+  paths[1] = `${prefix}-moved.txt`;
+  const listed = await files.list('', { search: prefix, limit: 100 });
+  if (listed.error) throw listed.error;
+  if (!listed.data.objects.some((object) => object.key === paths[1]))
+    throw new Error('Moved object not listed');
+} finally {
+  const removed = await files.remove(paths);
+  if (removed.error) throw removed.error;
+}
+```
+
+Move is copy followed by delete, not a transaction. An interrupted move can leave both complete objects. Reconcile before retrying. Remove accepts up to one hundred paths per request, and OWNER_ONLY still checks the stored owner for every target.
+
+## Signed uploads
+
+The signed upload must use the same path, size, and MIME that were authorized. This executed example keeps the capability out of logs.
+
+```javascript verify=sdk-storage-signed-upload
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+client.auth.setSession(process.env.SPERNIX_USER_JWT);
+const files = client.storage.from(process.env.PRIVATE_BUCKET);
+const path = `docs-signed-${Date.now()}.txt`;
+const body = new Blob(['Signed upload'], { type: 'text/plain' });
+const signed = await files.createSignedUploadUrl(path, {
+  size: body.size,
+  contentType: body.type,
+  expiresIn: 60,
+});
+if (signed.error) throw signed.error;
+const uploaded = await files.uploadToSignedUrl(path, signed.data.signedUrl, body, {
+  contentType: body.type,
+});
+if (uploaded.error) throw uploaded.error;
+const removed = await files.remove([path]);
+if (removed.error) throw removed.error;
+```
+
+`createSignedUrl(path, seconds)` produces a download capability. `getPublicUrl(path)` only constructs a URL and does not change a bucket's public flag. See [downloads](/docs/storage/downloading).
+
+## Progress, abort, and resume
+
+Upload accepts Blob, ArrayBuffer/view, or a supported request stream. A stream requires exact size. Seekable large inputs use multipart; configure concurrency, retain onResume snapshots, and supply the same file with resume after a network failure. Native browser byte progress uses XHR; custom fetch can report completed parts. Explicit AbortSignal cancellation attempts session cleanup. See [uploading](/docs/storage/uploading) for lifecycle and twenty-four-hour expiry details.

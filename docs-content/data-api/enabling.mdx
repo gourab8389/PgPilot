@@ -1,0 +1,29 @@
+---
+title: 'Enable the Data API'
+description: 'Configure schemas, row limits, CORS, and table access from the dashboard.'
+order: 2
+section: 'Data API'
+---
+
+## Enable a project
+
+Open **API > Data API** in an active project and turn the API on. The platform starts a project-specific PostgREST process through the agent. An organization owner or admin needs `dataapi.manage`; a developer or viewer can inspect settings through `dataapi.read` but cannot enable the service or change grants.
+
+The API tab shows the stable project URL and a local development gateway URL. Use the URL your installation provides rather than constructing one from a database hostname. The SDK accepts that project URL without the `/rest/v1` suffix.
+
+## Configure exposure
+
+Expose only schemas your application uses. The current implementation accepts up to ten schemas. The default row limit is 1,000, adjustable from 1 to 10,000; it is a maximum result size, not a substitute for pagination. Set the browser origins that should receive CORS permission. See the generated [limits reference](/docs/reference/limits) for current values.
+
+Enabling also creates the `auth` helper schema used by RLS policies, including `auth.uid()`, `auth.role()`, and `auth.jwt()`. It does not create an end-user authentication service.
+
+## Change a schema safely
+
+After a migration changes tables or functions, reload the schema cache from the API tab. Keep SQL migrations in your application repository. Existing grants remain when the Data API is disabled; disabling stops access through the gateway, rather than deleting your policies.
+
+<Callout type="note" title="Starts again after idle">
+  PostgREST stops after the configured idle period, normally fifteen minutes. The next request
+  starts it again. Account for that startup in your application's loading and retry behavior.
+</Callout>
+
+The management routes are documented in [the API reference](/docs/reference/api). For application credentials, continue to [authentication and keys](/docs/data-api/authentication).

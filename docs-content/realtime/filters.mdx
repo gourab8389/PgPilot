@@ -1,0 +1,45 @@
+---
+title: 'Realtime filters'
+description: 'Use one equality condition per subscription and keep RLS as the boundary.'
+order: 3
+section: 'Realtime'
+---
+
+## Filter delivered events
+
+A subscription can request one event type or all three supported change types. It can also apply one equality filter in the form `column=eq.value`. Filtering reduces work delivered to the application; it does not replace table privileges or RLS.
+
+This illustrative listener assumes a published table with an `owner` column. The filter matches one application value; it does not establish who the caller is.
+
+```javascript illustrative
+const channel = client
+  .channel('owner-posts')
+  .on(
+    'postgres_changes',
+    {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'posts',
+      filter: 'owner=eq.alice',
+    },
+    (event) => {
+      showNewPost(event.new);
+    },
+  )
+  .onReconnect(() => {
+    void reloadOwnerPosts();
+  })
+  .subscribe();
+```
+
+## Supported syntax
+
+The gateway supports a single equality condition. Range comparisons, OR groups, multiple conditions, and arbitrary PostgREST filter expressions are not realtime filter features. The SDK rejects unsupported filter syntax rather than pretending the server will understand it.
+
+Use a Data API query for complex selection, and treat events as a signal to refresh that query. This also gives your application one place to define ordering and pagination.
+
+## Deleted and changing rows
+
+DELETE payloads contain the primary key, not the old full row. A filter requiring a non-key column cannot recover information that no longer exists in that payload. Do not build a security boundary or reliable deletion history from such a filter.
+
+For INSERT and UPDATE, the visibility read observes the row when delivery occurs. A later update may already have changed the filter column. Read [delivery guarantees](/docs/realtime/delivery-guarantees) and keep the application ready to refetch.

@@ -1,0 +1,50 @@
+---
+title: 'Call database functions'
+description: 'Expose intentional database operations with rpc.'
+order: 7
+section: 'Data API'
+---
+
+## Functions are part of your API
+
+PostgREST exposes eligible PostgreSQL functions in exposed schemas. The SDK calls them through `client.rpc()`. Choose input names and return types carefully: they become an application-facing contract.
+
+## Create and grant a function
+
+Enable the Data API first. Then run this migration as the project owner using the query editor in read-write mode. Function execution starts denied to the anon role. The project login role is the session user; the Data API derives its namespaced anon role from that name. PostgreSQL format with %I quotes the role identifier safely.
+
+```sql verify=sql-rpc-setup
+CREATE OR REPLACE FUNCTION public.add_numbers(a integer, b integer)
+RETURNS integer
+LANGUAGE sql IMMUTABLE
+AS $$ SELECT a + b $$;
+DO $$
+BEGIN
+  EXECUTE format(
+    'GRANT EXECUTE ON FUNCTION public.add_numbers(integer, integer) TO %I',
+    session_user || '_anon'
+  );
+END $$;
+```
+
+Grant only the functions you intend to expose. Do not grant to a global role called anon: project roles are namespaced. Reload the Data API schema cache after a new function signature or schema change.
+
+## Call the function
+
+This executed read-only call runs after the migration and explicit EXECUTE grant. A GET call is appropriate only for a STABLE or IMMUTABLE function. Use POST for operations that write.
+
+```javascript verify=sdk-data-rpc
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const result = await client.rpc('add_numbers', { a: 2, b: 3 }, { get: true });
+if (result.error) throw result.error;
+if (result.data !== 5) throw new Error('Unexpected function result');
+```
+
+A function returning a set of rows can be filtered and paginated with the same builder modifiers as a table read.
+
+## Keep privilege boundaries visible
+
+Prefer ordinary invoker functions. A SECURITY DEFINER function runs with its owner's privileges and needs a carefully fixed search path and explicit authorization checks. Do not use it merely to avoid grants or RLS failures.
+
+Generated SDK types conservatively type function return values as `unknown` when PostgREST's OpenAPI description cannot determine the result. Validate the output your application depends on; see [TypeScript and generated types](/docs/sdk/typescript).

@@ -1,0 +1,41 @@
+---
+title: 'Data API overview'
+description: 'Query a project database over HTTP with explicit grants and row security.'
+order: 1
+section: 'Data API'
+---
+
+## PostgreSQL through HTTP
+
+The Data API exposes selected PostgreSQL schemas through PostgREST. It lets a browser, server, or edge application read tables, write rows, and call database functions without opening a database connection. The gateway verifies the project credential, applies request limits, and forwards a short-lived internal identity to that project's PostgREST instance.
+
+You remain responsible for table grants and row-level security policies. Enabling the API does not make every table public: new tables have no grants for `anon` or `authenticated`.
+
+<Callout type="warning" title="Two different APIs">
+  The project Data API lives under `/rest/v1`. The dashboard's platform API lives under `/v1` and
+  uses dashboard sessions and organization permissions. A project key does not administer
+  organizations or create projects.
+</Callout>
+
+## Verify the database first
+
+A direct connection or the query editor can confirm that PostgreSQL is reachable independently of HTTP grants. This self-contained query is executed by sample verification; it does not create objects or change permissions.
+
+```sql verify=sql-data-api-ready
+SELECT 1 AS ready;
+```
+
+## Choose a client
+
+Use [the JavaScript SDK](/docs/sdk/installation) when you want typed builders and consistent errors. Use HTTP directly when your application already has a fetch or curl layer. A direct database driver remains appropriate for migrations, transactions spanning several statements, and tools that need the PostgreSQL protocol.
+
+## Before the first request
+
+<Steps>
+  1. Open your project and enable the Data API in the API tab. 2. Choose the schemas to expose.
+  Start with `public`. 3. Grant only the operations the application needs. 4. Enable RLS and create
+  policies before sharing the anon key. 5. Copy the project gateway URL and anon key into your
+  application environment.
+</Steps>
+
+Read [enabling the API](/docs/data-api/enabling), then [row security](/docs/data-api/row-security). Tables published for [realtime](/docs/realtime/overview) still need read privileges and appropriate RLS policies.

@@ -1,0 +1,34 @@
+---
+title: 'Browser, Node, and edge'
+description: 'Use the HTTP client across runtimes and supply missing capabilities explicitly.'
+order: 9
+section: 'SDK'
+---
+
+## Browser applications
+
+Use the anon key with correctly configured grants, RLS, and storage policies. Keep service-role and S3 credentials on servers. CORS must allow the exact frontend origin, including its development port.
+
+Browsers provide fetch, Blob, and WebSocket. Seekable storage inputs support native XHR byte progress and multipart resume. Request streams depend on browser and transport support; Blob is the safer compatibility choice for ordinary browser uploads.
+
+## Node 20 and newer
+
+REST works with native fetch in Node 20 and newer. Node 20 does not provide the WebSocket constructor used by the SDK; inject a compatible implementation when using realtime. This illustrative server setup requires the `ws` package and a published table before subscribing.
+
+```javascript illustrative
+import { WebSocket } from 'ws';
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY, {
+  WebSocket,
+});
+```
+
+A REST-only client does not initialize realtime and therefore does not need ws. The package provides ESM and CommonJS exports, plus feature-specific postgrest, realtime, storage, and gen-types entry points.
+
+## Edge HTTP runtimes
+
+The HTTP SDK uses web-standard URL, fetch, Blob, and request primitives, with an injectable fetch option. Use the gateway rather than assuming an edge runtime can open a raw PostgreSQL TCP connection. Realtime additionally needs a compatible WebSocket API. Provider-specific deployment behavior must be tested in your own target environment; this is not a claim that every edge provider has been certified.
+
+## Rendering boundaries
+
+Do not subscribe during a server render. Create browser-owned listeners inside the application's lifecycle and clean them up. Keep per-user auth state request-scoped on a server, and load browser-safe public configuration explicitly rather than relying on Node-style process.env at browser runtime.

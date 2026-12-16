@@ -1,0 +1,104 @@
+---
+title: 'Query builder reference'
+description: 'Use every implemented filter, write method, and result modifier.'
+order: 3
+section: 'SDK'
+---
+
+## Execution and results
+
+`client.from(table)` creates a table builder. `select`, `insert`, `upsert`, `update`, or `delete` creates an awaitable query. Awaiting it performs the HTTP request and returns `data`, `error`, `count`, `status`, and `statusText`. Builders accumulate their conditions; create a fresh builder when branching into a different query.
+
+## Filters
+
+This executable group exercises each implemented filter against the docs fixture. Empty arrays are valid; the assertion checks that each request succeeds, not that unrelated sample data happens to match.
+
+```javascript verify=sdk-query-filters
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const query = () => client.from('posts').select('id, title, views').limit(5);
+const filters = [
+  query().eq('views', 0),
+  query().neq('views', -1),
+  query().gt('views', -1),
+  query().gte('views', 0),
+  query().lt('views', 1000000),
+  query().lte('views', 1000000),
+  query().like('title', 'Docs%'),
+  query().ilike('title', 'docs%'),
+  query().in('id', [1, 2]),
+  query().is('body', null),
+  query().not('views', 'eq', -1),
+  query().or('views.eq.0,views.eq.1'),
+  query().match({ views: 0 }),
+  query().filter('views', 'gte', 0),
+];
+for (const request of filters) {
+  const result = await request;
+  if (result.error) throw result.error;
+}
+```
+
+`not(column, operator, value)` negates one condition. `or(expression, {foreignTable})` accepts a PostgREST expression; quote values containing expression punctuation correctly. `match(object)` adds equality conditions for all entries. `filter(column, operator, value)` exposes supported operator strings without inventing separate convenience methods.
+
+## Select, order, and page
+
+`select(columns, {count, head})` chooses columns and optional count behavior. `count` accepts exact, planned, or estimated. A HEAD request omits the row body. `order(column, {ascending, nullsFirst, foreignTable})`, `limit(count, {foreignTable})`, and `range(from, to, {foreignTable})` support related-table targeting where PostgREST does. Range endpoints are inclusive and zero-based.
+
+This executed example also demonstrates cancellation wiring, per-query throwing, explicit idempotency, and the zero-row singular case.
+
+```javascript verify=sdk-query-modifiers
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const controller = new AbortController();
+const page = await client
+  .from('posts')
+  .select('id, title', { count: 'exact' })
+  .order('id', { ascending: true, nullsFirst: false })
+  .range(0, 4)
+  .abortSignal(controller.signal)
+  .idempotent()
+  .throwOnError();
+if (page.error) throw page.error;
+const absent = await client.from('posts').select('id').eq('id', -1).maybeSingle();
+if (absent.error) throw absent.error;
+if (absent.data !== null) throw new Error('Expected no matching fixture row');
+```
+
+`single()` requires exactly one row. `maybeSingle()` allows zero and returns null, but still rejects more than one. `abortSignal(signal)` cancels transport work. `throwOnError()` opts a query into exceptions. `idempotent()` permits safe retries; it is a promise by your application, not proof supplied by the SDK.
+
+## Write methods
+
+`insert(values, options)` and `upsert(values, options)` accept one row or an array. Writes return minimal data by default; chain `.select()` or use `returning: representation`. Write options include `count`; bulk inserts/upserts accept `defaultToNull: false`. Upsert additionally supports `onConflict` and `ignoreDuplicates`.
+
+This executed lifecycle uses the primary key as an explicit conflict target and removes its row afterward.
+
+```javascript verify=sdk-query-writes
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const title = `Docs builders ${Date.now()}`;
+const inserted = await client.from('posts').insert({ title, views: 0 }).select('id').single();
+if (inserted.error) throw inserted.error;
+const id = inserted.data.id;
+try {
+  const merged = await client
+    .from('posts')
+    .upsert({ id, title, views: 1 }, { onConflict: 'id' })
+    .select('id')
+    .single();
+  if (merged.error) throw merged.error;
+  const updated = await client
+    .from('posts')
+    .update({ views: 2 })
+    .eq('id', id)
+    .select('id, views')
+    .single();
+  if (updated.error) throw updated.error;
+  if (updated.data.views !== 2) throw new Error('Unexpected updated value');
+} finally {
+  const removed = await client.from('posts').delete().eq('id', id);
+  if (removed.error) throw removed.error;
+}
+```
+
+Review update/delete filters carefully. Upserts with generated defaults or triggers may not be replay-safe. `client.rpc(name,args,{get,head,count})` calls a function; see [functions](/docs/data-api/functions). Complex embedded selects fall back to a looser type than simple column picks.

@@ -1,0 +1,45 @@
+---
+title: 'Subscribe to changes'
+description: 'Manage channel lifecycle, acknowledgements, and reconnect refetches.'
+order: 2
+section: 'Realtime'
+---
+
+## Keep the initial query
+
+Load current rows with the Data API, then listen for changes. A realtime subscription does not return the table's current contents. Your application still needs an initial query and a way to reconcile after interrupted delivery.
+
+This illustrative application module assumes that `posts` has been published and the caller can SELECT its visible rows. A long-running listener is not a standalone, terminating sample; the built SDK's real-stack suite separately exercises subscription and reconnect behavior.
+
+```javascript illustrative
+import { createClient } from '@pg-pilot/js';
+const client = createClient(projectUrl, anonKey);
+async function loadPosts() {
+  const result = await client.from('posts').select('id, title').order('id');
+  if (result.error) throw result.error;
+  renderPosts(result.data);
+}
+await loadPosts();
+const channel = client
+  .channel('visible-posts')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => {
+    void loadPosts().catch(reportError);
+  })
+  .onReconnect(() => {
+    void loadPosts().catch(reportError);
+  })
+  .subscribe((status, error) => {
+    if (error) reportError(error);
+    showConnectionStatus(status);
+  });
+// On page/component cleanup:
+// client.removeChannel(channel);
+```
+
+The rendering and error functions above belong to your application. For a busy table, coalesce refetches rather than starting one request for every event.
+
+## Watch subscription status
+
+The SDK reports SUBSCRIBED after acknowledgement, along with CHANNEL_ERROR, TIMED_OUT, and CLOSED when appropriate. A socket opening is not the same as a table subscription being accepted. A missing publication or a bad credential requires configuration changes, not an infinite retry loop.
+
+Remove channels when a component unmounts or a route no longer needs them. Changing the SDK access token reconnects the realtime client using the new identity. On Node 20, inject a WebSocket implementation as explained in [runtimes](/docs/sdk/runtimes).

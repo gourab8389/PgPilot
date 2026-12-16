@@ -1,0 +1,46 @@
+---
+title: 'Write rows'
+description: 'Insert, update, upsert, and delete with explicit return behavior.'
+order: 6
+section: 'Data API'
+---
+
+## Write with the intended role
+
+The caller needs both a table grant and a compatible row policy. A browser should normally use an anon key or authenticated user JWT. Use a server-only service key for trusted administrative jobs, not as a shortcut around an unfinished policy.
+
+Writes return no row data by default. Chain `.select()` when the application needs the inserted or changed row. This sample creates one disposable row, updates it, and removes it.
+
+```javascript verify=sdk-data-write
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const inserted = await client
+  .from('posts')
+  .insert({ title: `Docs write ${Date.now()}`, views: 0 })
+  .select('id, title, views')
+  .single();
+if (inserted.error) throw inserted.error;
+try {
+  const updated = await client
+    .from('posts')
+    .update({ views: 1 })
+    .eq('id', inserted.data.id)
+    .select('id, views')
+    .single();
+  if (updated.error) throw updated.error;
+  if (updated.data.views !== 1) throw new Error('Update did not round-trip');
+} finally {
+  const removed = await client.from('posts').delete().eq('id', inserted.data.id);
+  if (removed.error) throw removed.error;
+}
+```
+
+## Make the affected set obvious
+
+Always review the filters on an update or delete. A method without a filter targets every row the role may affect. RLS is still enforced, but it is not a substitute for an intentional application condition.
+
+Use `upsert(values, { onConflict })` when a unique constraint defines the conflict target. Generated defaults and triggers can make repeated upserts produce additional effects; they are not automatically safe to retry.
+
+## Handle uncertainty
+
+A connection can fail after the database committed a write but before the client received its response. The SDK does not retry writes automatically. Use a unique application request identifier or another idempotency design before opting in to write retries. See [errors and retries](/docs/sdk/errors).

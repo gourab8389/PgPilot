@@ -1,0 +1,28 @@
+---
+title: 'SDK versioning'
+description: 'Track the package, gateway contract, and beta compatibility deliberately.'
+order: 10
+section: 'SDK'
+---
+
+<Badge>Beta</Badge>
+
+## Current contract
+
+The package version is 0.1.0. It targets the implemented gateway Data API contract backed by PostgREST 14 and the current realtime protocol. Storage uses the project-key gateway routes documented in this site.
+
+Every SDK request includes an x-spernix-client version header. It identifies the client release for diagnostics; it is not an authorization credential and does not select a private API version.
+
+## Upgrade with evidence
+
+Pin the package version in the application's package file and keep the lockfile. Review changes to result shapes, retry behavior, and backend limits before upgrading. Run the integration tests that exercise your own grants and policies, not only an administrative service-role smoke test.
+
+The repository builds ESM, CommonJS, and browser artifacts and checks bundle budgets. Current verification covers Node 20 and Chromium for the real stack, along with unit and type tests. That does not replace testing your framework, browser support matrix, or edge provider.
+
+## Beta expectations
+
+Treat a beta release as a contract to verify carefully, especially before building an irreversible migration around a helper. Prefer explicit application data models and durable database state over assumptions about realtime delivery or exactly-once uploads.
+
+No public registry publication or automatic SDK update service is promised by the presence of this version number. Use a verified workspace build or release artifact as described in [installation](/docs/sdk/installation).
+
+Coming-soon features such as a product CLI or hosted end-user auth must not be inferred from development scripts or the in-memory auth token helpers. See [coming soon](/docs/coming-soon).

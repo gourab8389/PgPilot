@@ -1,0 +1,24 @@
+---
+title: 'Realtime limits'
+description: 'Plan subscriptions and payload handling around implemented limits.'
+order: 5
+section: 'Realtime'
+---
+
+## Per-project budgets
+
+Starter projects allow five published tables and twenty concurrent realtime connections. Dedicated projects allow fifty published tables and two hundred concurrent connections. See the generated [limits reference](/docs/reference/limits), sourced from shared constants, for the current plan values.
+
+Each connection accepts up to twenty subscriptions. Reuse a client where practical instead of opening a separate socket for every widget. Remove channels and listeners when they are no longer needed.
+
+## Keep messages small
+
+Client protocol messages are capped at 8 KiB. New-row payloads are capped at 256 KiB; larger row data is represented by a primary key with `truncated: true` so the application can refetch it. Large files belong in [storage](/docs/storage/overview), not in frequently broadcast row fields.
+
+An event filter supports one equality condition. Publishing requires a primary key, and TRUNCATE is not an event type. These are protocol and engine limits, not features that a larger frontend bundle can work around.
+
+## Handle refusal and recovery
+
+A bad credential, disabled realtime service, unpublished table, or exhausted connection budget must be handled explicitly. Display a useful connection state and keep ordinary reads available when the application's requirements permit it.
+
+Reconnect backoff limits retry pressure but cannot recover missed events. The SDK heartbeat and timeout options help detect silent connections; they do not provide replay. See [delivery guarantees](/docs/realtime/delivery-guarantees) before changing heartbeat or reconnect settings.
