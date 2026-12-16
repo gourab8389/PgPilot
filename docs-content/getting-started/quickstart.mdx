@@ -1,0 +1,82 @@
+---
+title: 'Quickstart'
+description: 'Create a project, run SQL, and insert a public demo row with the SDK in about ten minutes.'
+order: 10
+section: 'Getting started'
+---
+
+This walkthrough takes about ten minutes once the platform is running. You need an email address you can verify and Node.js 20 or newer for the SDK example. The monorepo's development tooling separately requires Node.js 24 or newer.
+
+## Create an account and project
+
+<Steps>
+
+1. Open **Sign up**, create your account, and follow the verification email. Local development mail is available in Mailpit.
+2. Choose your personal workspace or create a team organization. Projects and permissions belong to that organization.
+3. Choose **Create project**. Select a name, tier, and development or production environment. Wait for **Active**.
+4. Open **Connect** and copy connection details to your server environment. Session pooling is appropriate for migrations; transaction pooling is useful for short application requests.
+
+</Steps>
+
+An environment label does not turn development defaults into a production deployment. Read [core concepts](/docs/getting-started/core-concepts) and [connection security](/docs/database/connecting) before using sensitive data.
+
+## Run your first query
+
+Open **Query editor** and run this in read-only mode. Documentation verification executes it against a real project.
+
+```sql verify=sql-quickstart-select
+SELECT current_database() AS database, current_user AS role, 1 AS ready;
+```
+
+Switch to read-write mode to create a demonstration table. This setup is illustrative because verification creates the same public-data fixture before running the SDK example.
+
+```sql illustrative
+CREATE TABLE public.posts (
+  id serial PRIMARY KEY,
+  title text NOT NULL UNIQUE,
+  body text,
+  views integer NOT NULL DEFAULT 0,
+  owner text
+);
+ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY public_demo_rows ON public.posts
+  FOR ALL USING (owner IS NULL) WITH CHECK (owner IS NULL);
+```
+
+## Enable the Data API explicitly
+
+In the **API** tab, enable the Data API. In table access controls, grant anon **SELECT**, **INSERT**, and **DELETE** for `public.posts`. The last grant lets the demonstration clean up its own row. Keep row security enabled and create the policy above before calling the table.
+
+<Callout type="warning">
+  This deliberately permits anyone holding the project's anon key to read, add, and delete rows
+  whose owner is null. Use it only for public demonstration data. Design narrower policies before
+  storing user data.
+</Callout>
+
+Copy the **project URL** and **anon key** into `SPERNIX_PROJECT_URL` and `SPERNIX_ANON_KEY` in your environment. Use the gateway URL shown for your installation; local development may use a `/p/PROJECT_REF` path. Never commit keys or use another project's ref.
+
+## Insert through the SDK
+
+Install the workspace or packed `@pg-pilot/js` artifact as described in [SDK installation](/docs/sdk/installation); public registry availability is not assumed. Run this ES module with both environment variables set. It inserts a unique row, checks the result, and removes only the inserted row.
+
+```javascript verify=sdk-quickstart-insert
+import { createClient } from '@pg-pilot/js';
+
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+const title = `Docs quickstart ${Date.now()}`;
+const { data, error } = await client
+  .from('posts')
+  .insert({ title, views: 0 })
+  .select('id,title')
+  .single();
+if (error) throw error;
+console.log(data.title);
+const removed = await client.from('posts').delete().eq('id', data.id);
+if (removed.error) throw removed.error;
+```
+
+An empty list, forbidden response, or row-security error is a reason to check grants and policies, not to move a service-role key into the browser. Keep request IDs and the audit log available when investigating failures.
+
+## Continue building
+
+Use [connection strings](/docs/database/connection-strings) for your driver, [ORM examples](/docs/database/orms) for a server application, and [backup and restore](/docs/database/backups-restore) before loading important data. The Data API, realtime, storage, and SDK sections explain their separate authorization and retry behavior.

@@ -1,0 +1,39 @@
+---
+title: 'Limits and quotas'
+description: 'Compare resource allocations, database and file storage, and adjustable project quotas.'
+order: 40
+section: 'Getting started'
+---
+
+Choose a tier for its isolation and resource model. Starter provides a database in a shared cluster. Dedicated provides a separate PostgreSQL container and volume. This table is generated from the platform's actual constants and is the reference for this code version.
+
+<PlanLimits />
+
+## What resources mean
+
+Starter CPU and memory are nominal shares, not per-database operating-system quotas. Dedicated CPU and memory limits apply to its database container. Both tiers have project-specific database ownership and connection limits.
+
+PostgREST runtime settings are separate from PostgreSQL resources. A project can use driver connections, the Data API, realtime, and storage together, with independent concurrency, payload, and quota controls. Increasing a file-size cap does not increase total storage allocation.
+
+## Adjustable storage
+
+Database storage starts at 2 GiB in both tiers. File storage starts at 2 GiB for Starter and 20 GiB for Dedicated. Owners and admins can add extra storage in 1 GiB steps; each step raises both limits independently. The overview shows base plus extra, usage, and the configured cap (10 extra GiB by default).
+
+See [database limits](/docs/database/limits#storage-quota-and-memory-are-different) for 80/90% warnings, the privilege guard and sampling overshoot. Increase quota or use DELETE, TRUNCATE and the structured Free space action; allocated bytes may remain unchanged after deleting. File and database bytes are measured independently.
+
+<Callout type="tip">
+  Choose the isolation you need, then measure your queries and concurrency. A local benchmark is
+  evidence about that run, not guaranteed sustained plan throughput.
+</Callout>
+
+## Capacity and refusal
+
+Creation can be refused when an organization has reached its project limit or a node lacks capacity. An upload can be refused before signing or while streaming if file, bucket, or project caps would be exceeded. Query and backup concurrency limits protect other work on the node.
+
+Use backoff, smaller batches, or a deliberate configuration change after a limit response. Repeated retries do not create capacity. Keep application pools small enough for other workers and administrative connections.
+
+## Future features
+
+See [core concepts](/docs/getting-started/core-concepts) for supported regions and versions, and [pooling](/docs/database/pooling) for connection behavior. Backup retention and export lifetime are distinct from database and bucket size limits.
+
+The CLI, hosted end-user authentication, edge functions, branching, point-in-time recovery, and read replicas are Coming soon without promised dates. A tier table is not a release commitment for these features.

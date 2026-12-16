@@ -1,0 +1,14 @@
+---
+title: 'Schema history and migrations'
+description: 'Review schema changes and download the complete generated SQL migration.'
+order: 75
+section: 'Database'
+---
+
+The **History** tab records schema operations performed through Table Editor: actor, timestamp, generated SQL, result and a safe error code. History is separate from the audit log. Audit events contain only table, operation and count; they do not contain row values or SQL literals.
+
+## Review and export
+
+The history list displays the latest 200 entries. **Export migration** streams all retained entries, including older records beyond the list limit. Failed statements are commented on every line so they cannot execute accidentally. Review migration files before applying them elsewhere; names, existing objects, dependencies and extension versions may differ.
+
+History requires query.read. Schema changes require schema.manage. A migration export is a record of generated operations, not a full database backup or a guarantee that every possible manual SQL change appears in the list. Use the [backup workflow](/docs/database/backups-restore) to protect database contents.

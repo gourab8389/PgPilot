@@ -1,0 +1,29 @@
+---
+title: 'Table Editor limits'
+description: 'Understand page, batch, cell, import and export caps before editing large tables.'
+order: 76
+section: 'Database'
+---
+
+Limits are enforced by the API and agent and displayed where they apply in the editor. UI labels read the shared Table Editor constants.
+
+| Operation             | Limit                          |
+| --------------------- | ------------------------------ |
+| Rows per page         | 500; default 100               |
+| Changes per apply     | 5,000                          |
+| Editable cell         | 64 KiB                         |
+| Inline display        | 512 characters before clipping |
+| Import                | 128 MiB and 1,000,000 rows     |
+| Export                | 256 MiB and 1,000,000 rows     |
+| Import error details  | First 100 plus total count     |
+| Import field mappings | 200                            |
+| Ordinary response     | 5 MiB                          |
+| Row-write request     | 8 MiB                          |
+
+The first byte or row cap reached stops the operation. Oversized write responses are rejected before commit, preserving atomic rollback. For an export, a failure after streaming starts can leave a partial download; retry with narrower filters or fewer columns.
+
+## Large data and runtime limits
+
+Use several bounded batches rather than staging an entire table. Keyset pagination avoids OFFSET scans. Exact counts, unindexed filters and sorts can still scan substantial data. Import parsing, temporary staging and constraint validation need server resources even though the complete upload is not buffered in application memory.
+
+Table Editor shares query-runtime connection, concurrency, timeout and cancellation limits with the SQL editor. Database storage quotas are separate from these operation caps. Increasing project storage does not increase a cell or batch cap.

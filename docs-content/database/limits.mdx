@@ -1,0 +1,55 @@
+---
+title: 'Limits and quotas'
+description: 'Read database, query, backup, API, realtime, and storage limits generated from code.'
+order: 100
+section: 'Database'
+---
+
+Limits exist at several layers: organization project count, PostgreSQL resources and connections, editor results, background jobs, HTTP requests, realtime subscriptions, and storage. This table is generated from the constants used by the implementation.
+
+<PlanLimits />
+
+## Database and service limits differ
+
+A login role's connection limit is not PgBouncer's global client cap. An application pool multiplies across processes and workers. Keep capacity for migrations and administration instead of giving every worker the entire project allowance.
+
+Starter resources are nominal shares of a shared cluster. Dedicated resources apply to a separate PostgreSQL container. Neither describes the separate PostgREST runtime used by the Data API.
+
+## Query limits
+
+The editor caps duration, rows, serialized response size, notices, and binary previews. Table previews have their own page cap. Use projections, indexed filters, and pagination instead of loading a large table without bounds.
+
+The code field `maxSqlBytes` currently feeds string-length validators. It is a SQL-length limit, not a promise that all Unicode queries occupy the same UTF-8 byte count.
+
+The agent separately limits queries per instance and globally. A concurrency refusal protects other work; it does not mean a particular SQL statement is invalid.
+
+## Backups and exports
+
+Backup count includes queued and running work. Scheduled retention, temporary export lifetime, final-backup retention, and download-link lifetime are distinct controls. Cleanup is periodic, not an exact deletion-time guarantee. Database dumps do not include storage objects.
+
+## Application traffic and storage
+
+An uploaded file must fit its own configured maximum, the bucket allocation, and total project quota. Increasing a file cap does not increase total capacity. Gateway reservations stop simultaneous uploads independently claiming the same free bytes.
+
+HTTP rate limits, realtime connections and subscriptions, and concurrent uploads are different from database connections. Back off and reconcile uncertain outcomes; a timed-out write may already have committed.
+
+<Callout type="tip">
+  Use this table as a starting point and measure your workload. Raising connection pools can make a
+  saturated database slower, not faster.
+</Callout>
+
+## Features outside the model
+
+Point-in-time recovery, read replicas, branching, hosted end-user authentication, and edge functions are not implemented. They are Coming soon without promised dates. Tier limits are not release commitments for those features.
+
+## Storage quota and memory are different
+
+The Starter 512 MB value is RAM, not the amount of data a database can hold. Shared RAM is a nominal allocation; Dedicated RAM is a container resource limit. Database storage starts at 2 GiB in both tiers. File storage starts at 2 GiB for Starter and 20 GiB for Dedicated.
+
+Owners and admins can increase a project's allocation in 1 GiB steps. Each extra GiB increases the database limit and file limit independently; the two limits are not a shared pool. The default cap is 10 extra GiB, configurable through MAX_EXTRA_QUOTA_GB. The overview displays base plus extra and current measured usage.
+
+The reconciler samples pg_database_size through the agent every minute, and every ten seconds above 95% or while guarded. Owners and admins receive 80% and 90% warnings. At the nominal limit plus configured grace (0% by default), the agent ends tenant sessions, removes owner-role escalation, revokes growth privileges and sets a database read-only default. INSERT, UPDATE, CREATE and temporary table creation remain denied even with BEGIN READ WRITE. Data API growth calls return a plain-language quota error.
+
+SELECT, DELETE and TRUNCATE remain available where privileges and RLS permit. Raw DROP requires ownership and is unavailable while guarded; use the typed-confirmed **Free space** action instead. VACUUM (ANALYZE) can reclaim reusable pages but does not promise a smaller allocated file. Raising quota restores the prior privileges immediately during reconciliation; otherwise recovery is checked every ten seconds. The durable privilege journal supports restart recovery and idempotent retries.
+
+This is a managed-role privilege guard, not a physical per-database disk cap. A bulk writer can overshoot between samples; a bounded local burst overshot a test threshold by 82.74 MiB. Existing transactions, WAL, temporary query spill and administrative workers also use space. Additional grace delays enforcement rather than bounding overshoot. File storage continues to use gateway and engine capacity checks.

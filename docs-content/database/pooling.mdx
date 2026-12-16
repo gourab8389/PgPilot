@@ -1,0 +1,49 @@
+---
+title: 'Connection pooling and limits'
+description: 'Choose transaction or session pooling without relying on unsupported session behavior.'
+order: 40
+section: 'Database'
+---
+
+A PostgreSQL connection consumes resources even while idle. PgBouncer lets clients share a smaller collection of server connections. PG Pilot exposes transaction and session modes so each workload can choose the behavior it needs.
+
+## Transaction mode
+
+A server connection returns to the pool when a transaction ends. Keep related statements in an explicit transaction when they must run together. Do not assume the next transaction will use the same backend or retain a session setting.
+
+This transaction is executed during documentation verification and leaves no persistent state.
+
+```sql verify=sql-pooling-transaction
+BEGIN;
+SELECT current_database() AS database, 1 + 1 AS two;
+COMMIT;
+```
+
+The pooler tracks protocol-level prepared statements in transaction mode. This does not make every use of SQL `PREPARE`, temporary tables, session advisory locks, `LISTEN`, or session `SET` safe across transactions. Use session mode when a tool depends on a persistent backend.
+
+## Session mode
+
+Session pooling holds a server connection until its client disconnects. Use it for migrations and other session-dependent tools. It shares idle connections less effectively, so cap application pools and close them at shutdown.
+
+The dashboard calls it session or direct-style access. It remains PgBouncer; the raw PostgreSQL port is reserved for local agent administration.
+
+## Size application pools
+
+Multiply pool size by all application processes, background workers, and release jobs. Ten workers with ten connections each can exhaust a small project's capacity even when each configuration looks modest in isolation.
+
+Per-tier and service limits are generated on [Limits and quotas](/docs/database/limits). PgBouncer keeps some database capacity outside normal transaction/session allocation for maintenance. Its global client cap is not a promise that every project may open that many PostgreSQL sessions.
+
+<Callout type="tip">
+  Start with a small pool. Increase it only when measurements show callers waiting for connections
+  and PostgreSQL has capacity for more simultaneous work.
+</Callout>
+
+## Timeouts and transactions
+
+Tenant roles have statement and idle-in-transaction timeouts. PgBouncer separately limits backend waiting and idle transactions. The query editor adds a request deadline.
+
+Do not begin a transaction before making a slow external API call or waiting for user input. Commit or roll back promptly. A connection that returns an error may still hold a failed transaction until it is rolled back or disconnected.
+
+## Rotation and retry
+
+Password reset disconnects existing sessions. Recreate pools with the new credential. Retry only work whose outcome is safe to repeat: losing a response after a commit does not mean the transaction did not happen.

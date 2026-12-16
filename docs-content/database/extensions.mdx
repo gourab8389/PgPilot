@@ -1,0 +1,64 @@
+---
+title: 'Extensions'
+description: 'Use trusted extensions in the pinned PostgreSQL images and distinguish them from administrator-only modules.'
+order: 60
+section: 'Database'
+---
+
+PG Pilot uses pinned PostgreSQL 16 and 17 images based on Debian Bookworm. An extension must be shipped in the image and installable by a project's database owner. Shipped server files do not automatically grant a tenant permission to use them.
+
+## Tenant-installable extensions
+
+The following trusted extensions are available in both supported images. `plpgsql` is installed by default. Install the others only when your application needs them.
+
+| Extension                        | Typical purpose                        |
+| -------------------------------- | -------------------------------------- |
+| btree_gin, btree_gist            | Additional index operator classes      |
+| citext                           | Case-insensitive text                  |
+| cube                             | Multidimensional cube values           |
+| dict_int                         | Integer full-text dictionary           |
+| fuzzystrmatch                    | Approximate string matching            |
+| hstore                           | Key/value data                         |
+| intarray                         | Integer-array operations               |
+| isn                              | Product and publication number types   |
+| lo                               | Large-object support helpers           |
+| ltree                            | Hierarchical labels                    |
+| pg_trgm                          | Trigram matching and indexes           |
+| pgcrypto                         | Cryptographic functions                |
+| plpgsql                          | PostgreSQL procedural language         |
+| seg                              | Floating-point interval types          |
+| tablefunc                        | Table-returning helper functions       |
+| tcn                              | Triggered change notifications         |
+| tsm_system_rows, tsm_system_time | Additional sampling methods            |
+| unaccent                         | Accent-removing text-search dictionary |
+| uuid-ossp                        | Additional UUID functions              |
+
+This list was checked against the actual pinned PG16 and PG17 engines. Versions can differ between majors; their ltree versions differ, for example. Query your project instead of assuming a version from another PostgreSQL major.
+
+## Inspect installed extensions
+
+The schema browser lists installed extensions. This executable query returns that information without administrative access.
+
+```sql verify=sql-installed-extensions
+SELECT e.extname AS name, e.extversion AS version, n.nspname AS schema
+FROM pg_catalog.pg_extension AS e
+JOIN pg_catalog.pg_namespace AS n ON n.oid = e.extnamespace
+ORDER BY e.extname;
+```
+
+Installation is an intentional schema change. This valid statement is illustrative so verification does not modify every test database's extension set.
+
+```sql illustrative
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+```
+
+## Privileged and absent modules
+
+`dblink`, `postgres_fdw`, `file_fdw`, `pg_stat_statements`, and other untrusted or privileged extensions are not tenant-installable merely because their files are shipped. Isolation tests verify that a project cannot install dblink or execute privileged server-file and program operations.
+
+**pgvector and PostGIS are absent from the current pinned images.** Do not depend on them without a supported implementation change. The platform does not provide an extension marketplace or permission to upload arbitrary shared libraries.
+
+<Callout type="note">
+  Available, installed, and permitted are different states. An extension package on the host does
+  not prove your project role may create it.
+</Callout>

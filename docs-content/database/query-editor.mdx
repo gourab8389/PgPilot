@@ -1,0 +1,49 @@
+---
+title: 'Query editor and schema browser'
+description: 'Run SQL, inspect schemas, and understand results, history, cancellation, and concurrency limits.'
+order: 70
+section: 'Database'
+---
+
+Open an active project's **Query editor** to run SQL through its own PostgreSQL role. The API checks your organization permission; the agent executes the query. The dashboard never receives a PostgreSQL administrative credential.
+
+## Read-only and read-write modes
+
+Read-only mode runs inside a PostgreSQL read-only transaction and rolls back at the end. Read-write mode normally groups statements in a transaction and commits on success; it requires `query.write`. Explicit COMMIT or ROLLBACK statements change that boundary, so do not assume a whole request is atomic when you submit manual transaction controls. A viewer can read but cannot switch to write mode.
+
+The editor asks for confirmation before DROP, TRUNCATE, or UPDATE/DELETE without a WHERE clause. This is a best-effort warning, not a SQL firewall. Database roles and PostgreSQL transaction enforcement remain responsible for authorization.
+
+```sql verify=sql-query-editor-preview
+SELECT current_database() AS database,
+       current_user AS role,
+       now() AS checked_at;
+```
+
+## Results, errors, and cancellation
+
+The grid shows column types, rows, messages, and notices. Large results are truncated by row or serialized-response limits. A truncated preview does not mean a table contains only the displayed rows. Bigint and numeric values can arrive as strings to avoid JavaScript precision loss; binary values have a separate preview cap.
+
+Errors include SQLSTATE and, where available, a statement index and character position. The position control returns you to the relevant SQL. Avoid sharing raw error details publicly if they contain application data.
+
+**Cancel** targets your running query identity, not another member's query. The agent enforces a deadline even if submitted SQL tries to change its session timeout.
+
+## Schema browser
+
+Inspect schemas, tables, columns, primary and foreign keys, indexes, views, functions, enums, and installed extensions. Row estimates come from PostgreSQL statistics and may be approximate. Table previews are bounded and paginated.
+
+The table viewer displays data, columns, indexes, and expanded JSON. A table action can open a SELECT in a query tab. Showing system objects does not grant permission to modify PostgreSQL's own schemas.
+
+## History and saved queries
+
+History is scoped to the user and project and has a retention cap. It stores SQL text for rerunning work. Saved queries are explicit reusable entries; saving or modifying them requires write permission.
+
+Do not place passwords or signed links in SQL simply because execution logs omit the SQL body. Query history still stores the text you submit.
+
+<Callout type="warning">
+  The editor's CSV download contains rows already loaded in the result grid. Use Data export for
+  full selected tables instead of a bounded query preview.
+</Callout>
+
+## Limits
+
+See [Limits and quotas](/docs/database/limits) for duration, rows, response size, previews, and history. Agent query concurrency is bounded per instance and across the node. Back off after a concurrency refusal rather than starting an immediate retry loop.

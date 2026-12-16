@@ -1,0 +1,20 @@
+---
+title: 'Staged row changes'
+description: 'Review inserts, edits and deletes together, with conflict detection and atomic rollback.'
+order: 72
+section: 'Database'
+---
+
+Grid edits are staged locally. New rows are green, edited cells amber, and deleted rows struck through. The banner counts pending changes. **Discard changes** restores loaded values; **Review changes** shows the batch and parameterized SQL shape before applying.
+
+## Atomic apply
+
+Apply uses original primary keys, including composite keys, and whole-row version tokens. Every operation runs in one transaction. A constraint failure, cancellation or version conflict rolls the batch back, so earlier edits in that batch do not remain committed. The error identifies the failing operation without logging row values.
+
+A conflict means the database row changed after you loaded it. Reload to review the latest data, or explicitly choose overwrite. Overwrite skips the version comparison only: primary keys, constraints and database permissions still apply. A row that was removed cannot be silently recreated by overwrite.
+
+## Defaults and navigation
+
+New cells can use DEFAULT. Omitted values use database defaults; explicit NULL stays NULL. Duplicating a row excludes generated values and lets generated identities allocate new keys. The editor warns before navigation would discard pending work, including table changes and page changes.
+
+Apply or discard before importing. Keep each batch within the [shared limits](/docs/database/table-editor-limits). Row writes require query.write; schema changes use separate permissions.

@@ -1,0 +1,144 @@
+---
+title: 'Using ORMs'
+description: 'Run real probes with Prisma, Drizzle, TypeORM, SQLAlchemy, node-postgres, and JDBC.'
+order: 30
+section: 'Database'
+---
+
+These server-side examples are executed against a project during documentation verification. Set `DATABASE_URL` to the copied runtime URL, `DIRECT_URL` to the session URL, and `PGSSLROOTCERT` to the trusted development CA when using the local stack.
+
+Use small pools and close them during shutdown. Run migrations through session pooling. A successful probe proves connection and query behavior; it does not enable destructive schema synchronization or automatically migrate your application.
+
+## Prisma
+
+Install the Prisma client and PostgreSQL adapter, generate a client from your schema, and configure migrations with `DIRECT_URL`. The runtime uses the Prisma 7 adapter pattern used in this repository.
+
+```javascript verify=orm-prisma
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+try {
+  const rows = await prisma.$queryRaw`SELECT current_database() AS database, 1 AS ready`;
+  if (rows.length !== 1 || rows[0].ready !== 1) throw new Error('Prisma probe failed');
+  console.log(rows[0].database);
+} finally {
+  await prisma.$disconnect();
+}
+```
+
+A migration URL is not another database. It keeps a session attached to one backend. Run migrations as a release step, not once per incoming request.
+
+## Drizzle
+
+The node-postgres adapter makes ownership of the pool explicit. Add your application's schema to `drizzle` when you want typed tables.
+
+```javascript verify=orm-drizzle
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { sql } from 'drizzle-orm';
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+try {
+  const db = drizzle(pool);
+  const result = await db.execute(sql`SELECT current_database() AS database, 1 AS ready`);
+  if (result.rows[0]?.ready !== 1) throw new Error('Drizzle probe failed');
+  console.log(result.rows[0].database);
+} finally {
+  await pool.end();
+}
+```
+
+## TypeORM
+
+Initialize one data source per server process. Keep `synchronize` disabled for a managed application database and run reviewed migrations through a session connection.
+
+```javascript verify=orm-typeorm
+import { DataSource } from 'typeorm';
+
+const dataSource = new DataSource({
+  type: 'postgres',
+  url: process.env.DATABASE_URL,
+  synchronize: false,
+  entities: [],
+  extra: { max: 2 },
+});
+await dataSource.initialize();
+try {
+  const rows = await dataSource.query('SELECT current_database() AS database, 1 AS ready');
+  if (rows[0]?.ready !== 1) throw new Error('TypeORM probe failed');
+  console.log(rows[0].database);
+} finally {
+  await dataSource.destroy();
+}
+```
+
+## SQLAlchemy
+
+This sample uses psycopg2. Configure the URL with the same TLS trust requirements as other PostgreSQL clients. The transaction context commits only if its body succeeds and releases the connection afterward.
+
+```python verify=orm-sqlalchemy
+import os
+from sqlalchemy import create_engine, text
+
+url = os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg2://", 1)
+engine = create_engine(url, pool_size=2, max_overflow=0)
+try:
+    with engine.begin() as connection:
+        row = connection.execute(text("SELECT current_database() AS database, 1 AS ready")).mappings().one()
+        if row["ready"] != 1:
+            raise RuntimeError("SQLAlchemy probe failed")
+        print(row["database"])
+finally:
+    engine.dispose()
+```
+
+## node-postgres
+
+Use a trusted CA instead of disabling certificate verification. SSL query parameters in a URL can affect the driver's SSL configuration; keep them consistent with explicit certificate settings.
+
+```javascript verify=orm-pg
+import { readFileSync } from 'node:fs';
+import { Pool } from 'pg';
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 2,
+  ssl: { ca: readFileSync(process.env.PGSSLROOTCERT, 'utf8'), rejectUnauthorized: true },
+});
+try {
+  const { rows } = await pool.query('SELECT current_database() AS database, 1 AS ready');
+  if (rows[0]?.ready !== 1) throw new Error('PostgreSQL probe failed');
+  console.log(rows[0].database);
+} finally {
+  await pool.end();
+}
+```
+
+## JDBC
+
+Put the PostgreSQL JDBC driver on the Java classpath. `JDBC_DATABASE_URL` is the JDBC-format URL copied from Connect, not the JavaScript URI. Configure its TLS options to verify the server with a trusted certificate.
+
+```java verify=orm-jdbc
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+
+public class DocsJdbc {
+  public static void main(String[] args) throws Exception {
+    try (Connection connection = DriverManager.getConnection(System.getenv("JDBC_DATABASE_URL"));
+         Statement statement = connection.createStatement();
+         ResultSet result = statement.executeQuery("SELECT current_database() AS database, 1 AS ready")) {
+      if (!result.next() || result.getInt("ready") != 1) throw new IllegalStateException("JDBC probe failed");
+      System.out.println(result.getString("database"));
+    }
+  }
+}
+```
+
+## Beyond the probe
+
+A successful SELECT proves that the selected driver, URL, TLS configuration, and role can reach a project. Test transactions, cancellation, shutdown, migrations, and connection counts before increasing traffic. Read [pooling behavior](/docs/database/pooling) before using persistent session features.

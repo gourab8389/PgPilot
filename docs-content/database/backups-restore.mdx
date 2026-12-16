@@ -1,0 +1,49 @@
+---
+title: 'Backups and restore'
+description: 'Create logical backups, schedule retention, and restore into a new project without modifying the source.'
+order: 80
+section: 'Database'
+---
+
+A backup is a logical PostgreSQL dump produced by the agent. Choose a full database or schema-only dump. The source stays in place while the backup is created. This is not continuous WAL archiving or point-in-time recovery.
+
+## Choose type and format
+
+**Full** retains schema and table data. **Schema only** retains definitions without table contents. **Custom (.dump)** is recommended for platform restore; **Plain SQL (.sql)** is also supported.
+
+Dumps omit original owner and ACL commands. Restore assigns objects to the new project's owner role. A dump does not transfer a PostgreSQL superuser or another project's login credentials.
+
+<Callout type="warning">
+  Database backups do not include storage-bucket objects. Protect uploaded files through a separate
+  process appropriate to your application.
+</Callout>
+
+## Create and download
+
+Open **Backups** in an active project and choose type and format. A job progresses through queued, running, completed, or failed states. Only completed, unexpired backups can be downloaded or restored. Download links are temporary bearer links: keep them private and request a new one after expiry.
+
+The backup cap includes queued and running non-final backups. Delete an unneeded completed backup to make room rather than repeatedly enqueueing the same work.
+
+## Schedule and retention
+
+Choose daily or weekly Sunday scheduling and a UTC hour. The scheduler checks periodically, so the selected hour is not an exact-second start guarantee. It skips a project that is not active or has reached its backup cap.
+
+Scheduled retention defaults to seven days and is configurable within the supported range. Manual backups remain until explicitly deleted unless another expiry applies. See the generated [limits table](/docs/database/limits) for caps, retention ranges, and link lifetimes.
+
+## Restore into a new project
+
+A restore creates a **new project**, leaving the source untouched. Choose a new name and, if needed, a supported tier and environment. The backup records the PostgreSQL major version used for its target. Organization project limits still apply.
+
+The target remains **Restoring** while the agent validates and loads it. The agent refuses a nonempty target. A successful restore becomes Active; failure does not quietly replace an existing database.
+
+The agent validates encrypted-object integrity before loading and restores in a transaction. Some interrupted storage reads can retry without committing a partial database. Verify application behavior before switching a production connection URL after a successful restore.
+
+## Keep a final backup on delete
+
+Deletion can request a final backup before removing runtime resources. A completed final backup appears in **Deleted projects** for its limited retention period and restores through the same new-project flow. It does not keep the original database running indefinitely.
+
+## Encryption and scope
+
+The agent encrypts backup content before object storage with AES-256-GCM, using a fresh object data key wrapped by the master key. Authenticated frames and a recorded SHA-256 checksum detect corrupt or truncated content.
+
+This does not claim platform-managed encryption of PostgreSQL Docker volumes. Continue protecting download links, operator master keys, and any decrypted files you retain.

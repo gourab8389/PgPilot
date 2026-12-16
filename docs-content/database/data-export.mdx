@@ -1,0 +1,40 @@
+---
+title: 'Data export'
+description: 'Download selected tables as CSV or JSON Lines and understand why an export is not a backup.'
+order: 90
+section: 'Database'
+---
+
+Use Data export when another tool needs table rows rather than a restorable database image. Exports are ZIP archives containing CSV or JSON Lines files for selected non-system tables. An empty selection means all available non-system tables.
+
+## CSV and JSON Lines
+
+CSV includes a header row. JSON Lines puts one JSON object on each line. Each selected table has its own file, identified by schema and table name. An empty database produces an explanatory file rather than fabricated rows.
+
+This query is executed by documentation verification and helps identify application tables before choosing an export.
+
+```sql verify=sql-export-tables
+SELECT table_schema, table_name
+FROM information_schema.tables
+WHERE table_type = 'BASE TABLE'
+  AND table_schema NOT IN ('pg_catalog', 'information_schema')
+ORDER BY table_schema, table_name;
+```
+
+## Start and retrieve
+
+Open the project's export controls, choose a format, and select tables. Wait for the background job to complete, then request its temporary download link. Possession of the link authorizes a download until expiry, so keep it private.
+
+Exports are temporary, with a default lifetime of 24 hours. Cleanup removes expired artifacts periodically. Download to an approved destination when longer retention is needed. See [Limits and quotas](/docs/database/limits) for selection and concurrency caps.
+
+## An export is not a backup
+
+A row export does not retain the complete schema, indexes, constraints, functions, roles, or a restore plan. Importing it requires a compatible target schema and deliberate handling of types, nulls, and foreign-key order. Use [Backups and restore](/docs/database/backups-restore) for restorable PostgreSQL dumps.
+
+Likewise, Query editor's CSV download contains only loaded result rows. It can be truncated by query limits and is not a full server-side table export.
+
+## Protect exported data
+
+Server exports use the encrypted object-storage pipeline used for backups. After download and decryption, your organization controls the destination file's access and retention. Do not commit application exports to git or attach them to a public issue.
+
+A failed job is not a reason to retry without considering table sizes and node concurrency. Investigate with sanitized errors and audit records. The API does not hand browser clients the engine's administrative credentials.

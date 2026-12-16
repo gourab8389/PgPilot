@@ -1,0 +1,46 @@
+---
+title: 'Connecting to PostgreSQL'
+description: 'Choose a pooler mode, copy the correct URL, and keep database credentials on your server.'
+order: 10
+section: 'Database'
+---
+
+Open an active project's **Connect** tab for its host, database, username, and connection URLs. Details are masked until an authorized member reveals them. Reveals are audited and responses are not cached.
+
+## Choose a connection mode
+
+Use the **transaction-pooled** connection for short queries and transactions. PgBouncer returns a server connection to the pool after each transaction, allowing clients to share PostgreSQL connections without reserving one for every request.
+
+Use the **session** connection for migrations or operations that need persistent session state, including temporary objects, session advisory locks, and listeners. The dashboard may describe it as direct, but it is still a session-mode pooler. Raw PostgreSQL ports are not the public client interface.
+
+<Callout type="warning">
+  Do not depend on a transaction-pooled connection preserving a session setting or temporary table
+  between transactions. Use session mode when correctness depends on staying on one backend.
+</Callout>
+
+## Require TLS
+
+Generated URLs require TLS. For a public installation, use a certificate chain and host name your driver can verify. The development stack uses a development certificate; trust it explicitly rather than disabling verification in application code.
+
+`PGSSLROOTCERT` in the executed driver examples points to the trusted certificate file supplied by the verification environment. The PostgreSQL URL comes from Connect. It is different from the HTTP project URL used by the SDK.
+
+```bash illustrative
+export DATABASE_URL='postgresql://PROJECT_USER:YOUR_ENCODED_PASSWORD@DB_HOST:6543/PROJECT_DATABASE?sslmode=verify-full'
+export DIRECT_URL='postgresql://PROJECT_USER:YOUR_ENCODED_PASSWORD@DB_HOST:5432/PROJECT_DATABASE?sslmode=verify-full'
+export PGSSLROOTCERT='/path/to/trusted-ca.crt'
+psql "$DIRECT_URL" -c 'SELECT current_database(), current_user'
+```
+
+These host, port, role, and database values are placeholders. Your installation may expose another session port. Copy its actual values instead of substituting a human-readable project name for its generated database name.
+
+## Keep credentials on your server
+
+Database passwords belong in a server environment or secret store. A browser should use the Data API or storage gateway with an appropriate key and restrictive policies. A `NEXT_PUBLIC_` environment variable is not private.
+
+The [node-postgres example](/docs/database/orms#node-postgres) checks TLS, queries a real project, and closes its pool. [Connection strings](/docs/database/connection-strings) covers the other supported formats.
+
+## Diagnose connection errors
+
+Check that the project is Active, the copied host and selected pooler port are reachable, and the certificate matches that host. After password reset, copy the new credential and recreate long-lived pools. A paused, restoring, or missing instance cannot serve normal queries.
+
+Share project state and a sanitized driver error when investigating a failure. Do not reveal a password or complete connection URL in logs or support messages.

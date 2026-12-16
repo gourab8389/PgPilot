@@ -1,0 +1,41 @@
+---
+title: 'Architecture overview'
+description: 'See how the dashboard, API, agent, poolers, PostgreSQL, gateway, and storage fit together.'
+order: 30
+section: 'Getting started'
+---
+
+PG Pilot separates administrative actions from application traffic. The dashboard manages organizations and resources. Applications reach PostgreSQL through poolers or use project-key routes through the gateway.
+
+<ArchitectureDiagram />
+
+## Dashboard and platform API
+
+The Next.js dashboard talks to the platform API with account-session cookies. The API applies organization permissions, keeps metadata, records audit events, and queues work. It does not give a browser Docker credentials.
+
+For the SQL editor, the API checks permission, resolves the active project, and sends a signed request to the agent. The agent executes SQL using that project's database role. Dangerous-statement confirmation is an additional usability measure; PostgreSQL privileges remain the security boundary.
+
+## Agent and database services
+
+Only the agent communicates with Docker and the storage engine. It provisions shared clusters and Dedicated containers, maintains roles and databases, applies pooler routes, and performs backups and restores. Internal requests use HMAC signatures, timestamps, and nonces.
+
+Each node has transaction and session PgBouncer services. Client-to-pooler connections require TLS. Pooler-to-database traffic currently uses the internal Docker data network without backend TLS. Raw PostgreSQL host mappings are loopback-only for agent administration and health checks.
+
+<Callout type="note">
+  Dedicated means a separate PostgreSQL container and volume, not necessarily a dedicated physical
+  machine. Starter databases share a PostgreSQL process and its operating-system resource boundary.
+</Callout>
+
+## Application gateway
+
+The gateway resolves a project and verifies anon, service-role, or authenticated JWT credentials. Data API calls reach that project's PostgREST runtime, where database grants and row security determine access.
+
+Realtime uses WebSockets and rechecks row visibility. Delivery is at most once with no replay. Applications should refetch on reconnect rather than assuming every event arrived.
+
+Storage routes enforce bucket policies, quota, size, and MIME restrictions. Uploads stream through the gateway and a signed agent channel to Garage. Scoped signed links do not reveal administrative credentials. A separate trusted S3-key workflow supports server clients.
+
+## Metadata, jobs, and backups
+
+Platform metadata is separate from project databases. Redis coordinates background jobs, rate limits, and upload reservations. The agent encrypts logical backups and exports before object storage. Database backups do not include bucket objects.
+
+Read replicas, branching, point-in-time recovery, edge functions, and hosted end-user authentication are not implemented. This diagram describes existing components, not multi-region deployment or an availability promise.

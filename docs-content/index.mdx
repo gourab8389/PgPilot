@@ -1,0 +1,48 @@
+---
+title: 'Introduction'
+description: 'Build applications on managed PostgreSQL with the dashboard, Data API, realtime, and storage.'
+order: 0
+section: 'Getting started'
+---
+
+PG Pilot is a PostgreSQL platform. It brings database provisioning, connection pooling, a SQL editor, logical backups, a project-key Data API, realtime subscriptions, and object storage into one dashboard.
+
+It is for developers who want familiar PostgreSQL tools and an HTTP or JavaScript interface when their application needs one. You can connect through a PostgreSQL driver, use the `@pg-pilot/js` SDK, or combine the two. A server API can use an ORM while a browser reads permitted rows through the Data API.
+
+## Start with a working project
+
+Create an account, verify your email, and choose a personal workspace or team organization. Create a project and wait until its state is **Active**. The **Connect** tab holds database connection details; **Query editor** runs SQL; **API** enables the Data API and realtime. A new private storage bucket denies application access until you configure its policies.
+
+<Cards>
+  <Card title="Quickstart" href="/docs/getting-started/quickstart">
+    Create a project, run a query, and insert a row through the SDK.
+  </Card>
+  <Card title="Core concepts" href="/docs/getting-started/core-concepts">
+    Understand organizations, projects, environments, refs, and tiers.
+  </Card>
+  <Card title="Connect to PostgreSQL" href="/docs/database/connecting">
+    Choose transaction pooling or a persistent session for your driver.
+  </Card>
+  <Card title="Limits and quotas" href="/docs/getting-started/limits-quotas">
+    Read limits generated from the platform's actual constants.
+  </Card>
+</Cards>
+
+## Choose the right access path
+
+The dashboard uses your account session and organization permissions. It is an administrative interface for your team. Application requests use a project key or a project-signed authenticated JWT. A dashboard login does not authorize a request to the project's Data API or storage gateway.
+
+An anon key can appear in a browser, but it never replaces database grants, row security, or bucket policies. A `service_role` key bypasses application policies and belongs only in a trusted server environment. A database password also belongs on your server.
+
+<Callout type="warning">
+  Do not put database passwords, service-role keys, or scoped S3 secret keys in frontend environment
+  variables. Public keys still need restrictive policies.
+</Callout>
+
+## What this beta includes
+
+PG Pilot supports PostgreSQL 16 and 17, shared Starter projects, isolated Dedicated containers, transaction and session poolers, password rotation, schema inspection, logical backup and restore, CSV and JSON Lines exports, the Data API, realtime, and owner-aware storage.
+
+The CLI, a hosted end-user authentication service, edge functions, branching, point-in-time recovery, and read replicas are **Coming soon**, without promised dates. The SDK's `auth.setSession` supplies a JWT to requests; it does not create users or implement hosted sign-in.
+
+These docs describe implemented components. Local stack examples do not mean a public production deployment or uptime guarantee is already available.

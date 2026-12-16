@@ -1,0 +1,22 @@
+---
+title: 'Table structure and invalid indexes'
+description: 'Preview schema edits, inspect database objects and repair interrupted concurrent index builds.'
+order: 73
+section: 'Database'
+---
+
+Open a table's **Structure** tab to inspect columns, primary keys, indexes, constraints, triggers, policies, functions, enums and extensions. Owners, admins and developers with schema.manage can change structure.
+
+## Preview and apply
+
+Use **Change structure** for columns, table names, primary keys, unique and foreign-key constraints, indexes or row-level security. New names use restricted lowercase identifiers. Types and defaults are structured choices rather than arbitrary SQL fragments. Review generated SQL and warnings before applying. Table and column drops require typing the exact name.
+
+A preview is bound to current schema metadata. If another user changes the schema, preview again. Changes to row estimates or table size alone do not invalidate it. Ordinary multi-operation edits run in one transaction under table locks.
+
+## Concurrent and invalid indexes
+
+A single concurrent index build runs outside a transaction, as PostgreSQL requires. Cancellation or a failed unique build can leave an INVALID index. PostgreSQL cannot use it for queries; it may still consume storage and write overhead.
+
+INVALID entries show a warning and **Drop and recreate** action. Preview reconstructs the index from its catalog definition, including expression or partial-index details. Repair drops and recreates atomically while locking the table. Duplicates can make a unique rebuild fail; rollback preserves the original invalid index. Constraint-backed indexes require separate constraint management.
+
+Review [schema history](/docs/database/table-editor-history) after changes.

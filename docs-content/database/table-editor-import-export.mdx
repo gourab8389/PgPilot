@@ -1,0 +1,20 @@
+---
+title: 'Import and export table data'
+description: 'Map and validate CSV or JSON Lines, stream data and understand conflicts and limits.'
+order: 74
+section: 'Database'
+---
+
+Use **Import** from Rows after applying or discarding staged changes. Choose CSV or JSON Lines, then map file fields to writable columns. Explicit values can populate BY DEFAULT identities; ALWAYS identities and generated columns use database expressions. Empty strings, NULL markers and DEFAULT have different meanings.
+
+## Validate and import
+
+Run validation to see row numbers and safe error codes before importing. At most the first 100 errors are displayed, with a total error count. Import validates again before merging and commits atomically. Invalid syntax, values or constraints roll it back. Some malformed-file and merge-constraint failures identify the batch rather than a single row.
+
+Choose insert, skip existing primary keys, or upsert. Upsert requires every primary-key column to be mapped. PostgreSQL sequence behavior is unchanged: inserting explicit identity values does not automatically advance the sequence. CSV supports quoted commas, escaped quotes and embedded newlines. A quoted NULL marker stays text. JSON Lines retains large numeric tokens without converting them through JavaScript numbers.
+
+## Export
+
+Choose CSV or JSON Lines and filtered rows or the whole table. Selected columns are respected. Downloads contain stored data and exclude staged edits. CSV quotes text values and emits SQL NULL as an unquoted marker. JSON Lines represents cell values as strings or null.
+
+Both directions stream with bounded buffers and support cancellation. Export refuses oversized cells instead of loading them completely. See [byte and row limits](/docs/database/table-editor-limits).

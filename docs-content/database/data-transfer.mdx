@@ -1,0 +1,36 @@
+---
+title: 'Transfer data between projects'
+description: 'Copy or safely move selected rows with date filters, foreign-key closure, verified backups, and storage checks.'
+order: 95
+section: 'Database'
+---
+
+Open the project's **Transfer** tab. Owners and admins can start COPY or MOVE; developers can read progress and reports. Verified email is required. Targets must belong to the same organization and currently run on the same node.
+
+## Copy and move
+
+COPY retains the source. MOVE first copies and verifies the selected rows, takes an encrypted **PRE_TRANSFER** source backup, then waits for a second typed confirmation. Source changes, target tampering, incomplete backups, and cancellation prevent deletion. Do not treat the first confirmation as deletion authorization.
+
+New targets use normal provisioning and a streamed schema-only clone with the same PostgreSQL major version. Existing targets need compatible columns (including order and identity settings), generated expressions, primary keys, and foreign keys. Transfer does not create or alter tables in an existing target. A schema conflict identifies the first affected table and mismatch. Align that table with the source using the Table Editor or reviewed SQL, then run the preview again; alternatively, choose a new target to clone the source schema. FAIL, SKIP and UPSERT control row conflicts and do not bypass schema checks.
+
+## Select rows
+
+Leave all scopes unchanged to copy the whole project. Otherwise choose **Copy all**, **Date range**, **Skip**, or **Follow parent via foreign key** for each table. Other tables follow dependencies. Date ranges include From and exclude To. Dates use UTC; NULL dates do not seed filtered selection. API timestamps may include explicit offsets and microseconds.
+
+Foreign-key closure includes descendants and can automatically include referenced ancestors. Those ancestors do not pull in unrelated sibling rows. Related rows may fall outside the date range. Review exact counts, dependency order, warnings, size estimates, and target quota in the dry run.
+
+Tables require primary keys. Large-object references and always/replica triggers or rewrite rules are unsupported. Normal target load triggers and source delete side effects are suppressed inside privileged transfer transactions; transferred foreign keys are explicitly checked afterward. Extension types that cannot round-trip through PostgreSQL COPY fail safely.
+
+## Conflicts and progress
+
+FAIL rejects existing primary keys; SKIP keeps existing target rows; UPSERT updates writable non-key columns. Generated columns are recomputed and identity values are preserved. Sequences advance above loaded maxima. Avoid independent target sequence allocation during the operation.
+
+The agent streams bounded COPY batches under a read-only repeatable-read source snapshot. Durable batch markers make a committed batch idempotent after a restart. If selected source rows changed after the lost snapshot, recovery fails cleanly and retains copied target rows. Progress, cancellation, and JSON/CSV reports contain counts and aggregate checksums, never row values.
+
+## Before deleting source rows
+
+MOVE requires matching counts, primary-key checksums, and full-row checksums. After the encrypted backup completes, type the source name again to authorize deletion. The agent locks the relevant source and target tables briefly, rechecks their contents and foreign-key closure, and deletes only verified keys in reverse dependency order. Cancellation rolls back the source deletion transaction. Committed target batches remain.
+
+Database read-only quota guards also block deletes: increase source quota first. Ordinary PostgreSQL DELETE can leave allocated pages in place, so moving rows may not immediately reduce `pg_database_size`. See [Limits and quotas](/docs/getting-started/limits-quotas) for the soft quota boundary.
+
+Transferred data lives in another project. Your app's connection string does not change, but queries cannot join across projects.

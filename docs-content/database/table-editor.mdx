@@ -1,0 +1,22 @@
+---
+title: 'Table Editor grid'
+description: 'Browse tables with keyset pages, typed cells, private views and keyboard controls.'
+order: 71
+section: 'Database'
+---
+
+Open **Table Editor** in an active project. Select a table in the sidebar. The grid loads bounded keyset pages and renders a virtual window, so it does not download an entire large table. Row totals are estimates unless you request an exact count; exact counts can be expensive.
+
+## Browse and select
+
+Use filters and sort to narrow rows. Columns can be resized, hidden, reordered and frozen. Save the layout, filters and sort as a private view; another member cannot load your views. Select rows for duplication or deletion. Open row details to inspect long values and related rows, or use **Relationships** for the ER diagram.
+
+Arrow keys move between cells; Enter edits. Shift with arrow keys selects a range, and Ctrl/Cmd+C or Ctrl/Cmd+V copies or pastes tab-separated values. Tab leaves the grid at its boundary. Delete stages NULL where allowed; Esc clears the range.
+
+## Values and access
+
+NULL, empty text and DEFAULT are distinct. Numeric and bigint values retain PostgreSQL text precision. Arrays use PostgreSQL array syntax and bytea uses hexadecimal text. Generated values and existing identity cells are read-only; BY DEFAULT identity columns can accept explicit new values. Unsupported extension types are read-only.
+
+Tables without primary keys are read-only. Owners, admins and developers can add a primary key through Structure. Viewers can browse and export, while row changes require query.write. Mobile uses read-only row cards.
+
+See [staged changes](/docs/database/table-editor-changes), [Structure](/docs/database/table-editor-structure), and [limits](/docs/database/table-editor-limits).

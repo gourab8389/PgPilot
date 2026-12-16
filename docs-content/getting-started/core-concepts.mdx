@@ -1,0 +1,43 @@
+---
+title: 'Core concepts'
+description: 'Understand organizations, projects, tiers, environments, regions, refs, and identity boundaries.'
+order: 20
+section: 'Getting started'
+---
+
+An **organization** owns projects, memberships, invitations, and audit events. A personal workspace gives one account an organization to start in; a team organization adds explicit membership and roles. Switching organizations changes which resources and administrative actions you can access.
+
+## Projects
+
+A project has its own PostgreSQL database, login and owner roles, lifecycle state, connection details, project keys, and optional application services. It is not merely a schema shared with an unrelated customer's project. Storage buckets and scoped keys also belong to a project.
+
+Projects move through Queued, Provisioning, Active, Paused, Restoring, Failed, and Deleted states. Database work needs an active instance. A restore target remains **Restoring** until its contents have loaded. Pausing stops normal access; it is not a backup.
+
+Project names are for people. A slug appears in dashboard routes. The **ref** is a random public identifier used by project endpoints. It is not a password or authorization credential. Copy endpoint URLs from the dashboard instead of constructing them from display names.
+
+## Tiers and isolation
+
+**Starter** is a database and role set inside a shared PostgreSQL cluster. CPU and memory figures are nominal shares, not separate per-database operating-system limits. Database ownership, privileges, connection limits, and validated agent operations enforce the project boundary.
+
+**Dedicated** uses a separate PostgreSQL container and data volume with CPU and memory limits. It remains managed by PG Pilot; your application does not get superuser access or permission to administer Docker.
+
+<Callout type="note">
+  Database compute and the Data API's PostgREST runtime are separate allocations. PostgREST CPU and
+  pool settings do not describe the project's PostgreSQL tier resources.
+</Callout>
+
+## Environments, versions, and regions
+
+Development and Production are environment labels. They help distinguish workloads but do not create production hosting, networking, backups, or a service guarantee by themselves.
+
+The implemented region is **India**. PostgreSQL 17 is the default and PostgreSQL 16 is supported. A restore uses the PostgreSQL major version recorded in its backup; it is not an in-place major-version upgrade workflow.
+
+## Administrative and application identities
+
+Account sessions authorize dashboard actions. Database credentials authorize PostgreSQL connections. Project keys and authenticated JWTs authorize the gateway. Scoped storage keys authorize the S3-compatible interface. These credentials have different scopes and are not interchangeable.
+
+The SDK attaches an existing authenticated JWT through `auth.setSession`. A hosted end-user account service is not implemented. Plan how your trusted server issues project-signed user tokens before adopting owner-based application policies.
+
+## Deletion and retention
+
+Deletion removes runtime resources through the agent. Soft-deleted metadata can remain for retention, audit, or a retained final backup. A deleted metadata row is not proof that every backup artifact has been erased. Read [backup retention](/docs/database/backups-restore) and [limits](/docs/getting-started/limits-quotas) before designing a data-deletion process.
