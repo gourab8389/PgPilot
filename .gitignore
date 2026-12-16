@@ -61,3 +61,7 @@ apps/web/public/monaco/
 # Local publishing instructions and progress
 /AGENTS.md
 /.pg-pilot-publish/
+
+# Internal reports and performance evidence
+/docs/reports/
+/docs/decisions/performance-profile-2.md
