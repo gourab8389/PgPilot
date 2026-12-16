@@ -1,0 +1,29 @@
+---
+title: 'Coming soon'
+description: 'Capabilities not implemented in the current beta, with no dates promised.'
+order: 110
+section: 'Coming soon'
+---
+
+## Plan around what exists today
+
+PG Pilot's current beta includes managed PostgreSQL project controls, team access, database tooling, the Data API, realtime notifications, object storage and a JavaScript workspace SDK. The capabilities below are not implemented. Their presence here is not an availability date or delivery commitment.
+
+| Capability                      | Current boundary                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Product CLI                     | No supported product command-line client exists. Repository development and verification scripts are not a product CLI.   |
+| End-user authentication service | The SDK attaches an existing project-signed JWT. Hosted signup, login and refresh for application users are not provided. |
+| Edge functions                  | No hosted application-function runtime exists. PostgreSQL functions called through RPC are a different feature.           |
+| Database branching              | No branch/fork workflow for isolated database development branches exists.                                                |
+| Point-in-time recovery          | Backups restore artifacts into a new project; continuous recovery to an arbitrary timestamp is unavailable.               |
+| Read replicas                   | Projects do not expose a managed read-replica topology or replica routing.                                                |
+
+## Do not infer unbuilt behavior from a similar name
+
+A script provisioning test projects is not a CLI release. `client.auth.setSession` does not create an account or refresh a token. A SQL function is not an edge function. Restoring a backup is not point-in-time recovery, and a second project is not a continuously synchronized read replica.
+
+If your application depends on one of these capabilities, retain an external implementation or choose another design. Check [migration planning](/docs/guides/migration) before replacing a service the current application relies on.
+
+## Where changes will be recorded
+
+Implemented additions belong in the [changelog](/docs/reference/changelog) and feature documentation together with actual limits and verification. Until that documentation changes, treat these features as unavailable. No dates are promised.

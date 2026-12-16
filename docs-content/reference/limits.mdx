@@ -1,0 +1,26 @@
+---
+title: 'Limits and quotas'
+description: 'Generated plan and request limits from the implementation.'
+order: 20
+section: 'Reference'
+---
+
+## Constraints are not throughput promises
+
+A plan limit describes how much a resource or request may use. It does not promise that every workload reaches a particular request rate. Query shape, indexes, connection usage, concurrent work and operator configuration affect observed performance.
+
+These tables use shared repository constants and tracked defaults. Some deployment settings can be configured by the operator; a local override is not a new published plan entitlement.
+
+<LimitsTable />
+
+## Project resources and requests differ
+
+A database connection limit is not a Data API request rate. Requests can share a PostgREST connection pool, while direct applications and poolers have their own concurrency behavior. Leave capacity for maintenance instead of sizing each client to the full database limit.
+
+Storage enforces a project total and can apply tighter bucket limits, maximum-file sizes and MIME restrictions. A file below the global object maximum can still be refused for insufficient bucket or project capacity. Concurrent uploads reserve space before publication so starting many files together cannot bypass the total.
+
+## Stay below the boundary deliberately
+
+Choose bounded result pages, keep exports focused and close unused realtime channels. For large uploads, resume multipart using the same source file and bounded concurrency. Respect rate-limit responses and avoid retrying arbitrary writes automatically.
+
+Discuss CPU, connection pools and rates together with the operator when changing a deployment. Increasing a rate counter does not add database compute, and increasing every client pool can exhaust PostgreSQL connections. See [production checks](/docs/guides/production) for the operational context beside a capacity decision.

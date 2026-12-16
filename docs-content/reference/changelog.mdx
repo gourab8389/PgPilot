@@ -1,0 +1,28 @@
+---
+title: 'Changelog'
+description: 'Implemented capabilities in the 0.1 beta baseline.'
+order: 50
+section: 'Reference'
+---
+
+## 0.1 beta
+
+This is the initial documentation baseline for the repository's implementation. It describes shipped code and locally verified behavior, not a production deployment announcement or a promise of registry availability.
+
+The dashboard supports account verification and sessions, personal workspaces, team organizations, invitations, role-based access and an audit trail. Projects can provision supported PostgreSQL versions, expose connection details, rotate credentials and move through supported lifecycle states.
+
+Database tooling includes a query editor, schema browser, full or schema-only backups, scheduled backups, restore to a new project and table-data export. Backups and object storage are separate resources.
+
+The project gateway supports the Data API with grants and row security, function calls, filtering and pagination. Realtime uses table notifications with explicit at-most-once, no-replay semantics. Applications should refetch after reconnect.
+
+Storage includes buckets, scoped S3 keys, per-operation access policies, owner-aware gateway operations, signed capabilities, streaming transfers and resumable multipart uploads. Private buckets start denied; service-role access bypasses application rules.
+
+The `@pg-pilot/js` workspace SDK provides typed queries, realtime subscriptions, storage methods, error handling and supported retries. Its auth helper attaches an existing JWT; it is not an end-user account service.
+
+## What this baseline does not include
+
+The product CLI, hosted end-user authentication, edge functions, database branching, point-in-time recovery and read replicas are not implemented. They are listed on [Coming soon](/docs/coming-soon) without dates.
+
+## Reading future changes
+
+Consider client/gateway compatibility when updating a deployment. Inspect migrations and release notes, test authorization and rehearse recovery before high-impact changes. This page does not promise automatic upgrades or a maintenance schedule; those require an operator process.

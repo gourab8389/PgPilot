@@ -1,0 +1,42 @@
+---
+title: 'Frequently asked questions'
+description: 'Short answers about current PG Pilot behavior.'
+order: 60
+section: 'Reference'
+---
+
+## Is a project key a database password?
+
+No. A project key authorizes gateway requests. PostgreSQL uses a separate login and password. Dashboard sessions authorize platform operations controlled by organization membership.
+
+## Can I put the anon key in a browser?
+
+Yes, after configuring intended grants, RLS and bucket policies. The name does not make every operation safe. Never expose service-role keys, S3 secrets, database passwords or signing secrets in a browser bundle.
+
+## Does the SDK create or refresh end-user accounts?
+
+No. `setSession` attaches an existing project-signed JWT. Your application needs a trusted identity issuer and refresh process. Hosted end-user authentication is [Coming soon](/docs/coming-soon).
+
+## Why can an authenticated upload be denied?
+
+Authentication identifies the caller; a bucket rule authorizes the operation. The default is NONE. OWNER_ONLY uses stored owner metadata, and an old dashboard/S3 object may have none. A user-like path is not ownership proof.
+
+## Does a database backup contain uploaded files?
+
+No. Bucket objects are separate from PostgreSQL backups. Protect and verify file recovery independently. CSV and JSON Lines exports are not full database backups either.
+
+## Will realtime replay missed events?
+
+No. Delivery is at most once, without replay. Run an initial query and refetch after reconnect. Updates can coalesce during visibility checks; browser events are not an accounting ledger.
+
+## Do resource limits imply an uptime SLA?
+
+No uptime SLA is defined by these resource allocations. [Limits](/docs/reference/limits) describe implemented constraints. Discuss commercial and operational requirements with the operator rather than treating a benchmark as an entitlement.
+
+## Can I request a replica, branch or point-in-time restore?
+
+Those are not implemented. Backup restore creates a new project; it is not point-in-time recovery. See [Coming soon](/docs/coming-soon) before depending on an unbuilt capability.
+
+## Where should a security issue go?
+
+Ask your administrator for the operator's private reporting channel. Do not publish secrets, customer data or exploits in public issues or docs. [Security](/docs/reference/security) explains current boundaries and reporting limitations.

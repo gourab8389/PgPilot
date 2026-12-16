@@ -1,0 +1,32 @@
+---
+title: 'API reference'
+description: 'Generated routes with authentication and permission boundaries.'
+order: 80
+section: 'Reference'
+---
+
+## Choose the API boundary first
+
+The platform API manages accounts, organizations, projects and dashboard operations. Its `/v1` routes normally need a platform session or bearer token; organization routes also check membership and permissions. Public authentication and invitation-preview endpoints are explicit exceptions.
+
+The project gateway is different. Data API traffic uses `/rest/v1`, realtime uses its WebSocket route, and storage uses `/storage/v1`. These use project credentials or scoped capabilities, not dashboard cookies. A database password is not a project key for either HTTP boundary.
+
+## Generated route catalogue
+
+This reference comes from declared routes, permission metadata and available Swagger annotations. Read each feature's guide for request ordering, confirmation fields, lifecycle constraints and complete authorization behavior.
+
+<ApiReference />
+
+## Metadata coverage and internal operations
+
+Declared DTOs and annotations describe parameter shape. Runtime validation, ownership checks, confirmation requirements and resource state can impose additional restrictions. A generated summary does not promise that a partially specified request succeeds.
+
+Agent routes are internal control-plane operations. They require the signed internal channel and are not customer-facing. Do not expose agent, Docker or storage-engine administrative ports to browsers. Health and readiness checks are operational diagnostics, not project-administration APIs.
+
+Development builds expose interactive Swagger at `/v1/api-docs` on the platform API. Current production configuration disables it. Public `/docs` does not depend on being signed in to Swagger or the dashboard.
+
+## Use examples without copying secrets
+
+Examples use parameter names and environment-provided credentials. Configure them privately; do not commit an active key or signed URL for convenience. Cookie-authenticated mutations need an allowed request origin, while bearer authentication follows its documented guard behavior.
+
+See [errors](/docs/reference/errors) and [the permission matrix](/docs/organizations/members-roles). When a route is internal, use the supported dashboard or gateway operation rather than calling it directly.

@@ -1,0 +1,36 @@
+---
+title: 'Security model'
+description: 'Understand implemented isolation, encryption and trust boundaries.'
+order: 40
+section: 'Reference'
+---
+
+## Separate control and project traffic
+
+The dashboard uses the platform API with session or platform bearer authentication and organization permissions. Application data, realtime and storage use the project's gateway URL and project credentials. A dashboard cookie does not authorize storage-gateway operations.
+
+Only the agent communicates with the storage engine and Docker. Internal agent requests are authenticated and are not a public customer API. Preserve that network boundary when operating an installation.
+
+## Isolation is a specific mechanism
+
+Starter projects have separate databases and login roles on shared PostgreSQL compute. Dedicated projects have their own PostgreSQL container resources. These are different isolation models, not a claim that a container is a separate physical machine or that sharing compute eliminates resource interference.
+
+Database roles are constrained, but are not an arbitrary SQL sandbox. The normal session switches into a no-login owner role. A deliberate `SET ROLE NONE` returns to the login role, which PostgreSQL lets alter its own password. PG Pilot detects password drift and offers rotation; it does not claim this PostgreSQL behavior can be blocked completely.
+
+## Encryption claims have boundaries
+
+Stored platform secrets use AES-256-GCM with random nonces and project context as authenticated data. Backup streams are encrypted through the backup storage layer. TLS protects configured database connections and must also be configured at the public application ingress.
+
+These mechanisms do not establish a blanket claim that every database disk, log, export or external system is encrypted at rest. Underlying disk encryption, operational key protection and disaster recovery depend on the operator's installation and practices.
+
+## Application policy is your responsibility
+
+Data API grants and RLS determine which rows an identity may read or write. Storage has separate per-operation bucket rules and actual owner metadata. Service-role and trusted administrative S3 access bypass application policy guarantees and must stay out of untrusted clients.
+
+Realtime is not an immutable event archive: visibility uses current row state, delivery is at most once and no replay is provided. Audit recording is best effort, not a guaranteed ledger of every access.
+
+## Report a vulnerability privately
+
+Ask your administrator for the operator's private reporting channel. A dedicated public responsible-disclosure intake and response SLA are not configured in this repository. Share a minimal reproduction without live credentials, and avoid publishing exploit details or customer data in public issues, documentation or audit metadata.
+
+The deployment operator manages the platform components of a deployed installation. Your team owns application identities, schema, grants, policies, server secrets and recovery validation. No compliance certification is implied.

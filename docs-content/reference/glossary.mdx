@@ -1,0 +1,42 @@
+---
+title: 'Glossary'
+description: 'Names used by the dashboard, gateway and database tooling.'
+order: 70
+section: 'Reference'
+---
+
+## Account and access
+
+**Organization:** A boundary for projects, membership and audit access. A personal workspace is a PERSONAL organization created at signup; TEAM organizations support collaboration.
+
+**Organization role:** OWNER, ADMIN, DEVELOPER or VIEWER. It controls platform operations, not an application's project API key privileges.
+
+**Project key:** A project-signed credential for gateway traffic. Anon and service-role roles have different trust levels. An authenticated JWT can identify an application subject, `sub`.
+
+**Subject:** The `sub` claim identifying an application user. OWNER_ONLY compares it with stored object ownership, rather than guessing identity from a filename.
+
+## Projects and databases
+
+**Project:** The managed unit with PostgreSQL configuration, lifecycle state, Data API, realtime and storage settings.
+
+**Ref:** A public project identifier used in gateway addressing, distinct from UUID and dashboard slug. It is an identifier, not a credential.
+
+**Tier:** A resource/isolation model. Starter shares PostgreSQL compute; Dedicated uses separate PostgreSQL container resources. Generated limits describe constraints.
+
+**Pooler:** A service sharing backend database connections. Session and transaction modes differ in session-state and prepared-statement behavior.
+
+**RLS:** PostgreSQL row-level security. Grants let a role attempt an operation; policies determine which rows the operation can access.
+
+## Data and storage
+
+**Data API:** The project's HTTP database interface through the gateway, backed by PostgREST.
+
+**Realtime:** Notifications for supported changes to published tables. Delivery is at most once without replay; a UI should refetch after reconnect.
+
+**Bucket policy:** One READ, WRITE, DELETE or LIST rule, separate from table RLS and organization membership.
+
+**Signed URL:** A time-limited bearer capability for a bound operation. Possession permits that operation while the token and checks remain valid; it is not safe to publish indiscriminately.
+
+**Multipart upload:** A transfer with independently acknowledged parts. The object remains invisible until completion. Resume reconciles stored parts with the same source file.
+
+**Backup:** A database recovery artifact. **Export:** A table-data interchange artifact. Neither automatically includes bucket objects.

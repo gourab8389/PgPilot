@@ -1,0 +1,30 @@
+---
+title: 'Status and maintenance'
+description: 'Understand project states without inventing an availability feed.'
+order: 30
+section: 'Reference'
+---
+
+## Inspect the project you are using
+
+The dashboard shows the current project state and relevant operation messages. Provisioning, restoring, pausing and deleting involve background work through the API and agent. Wait for the required state before dependent operations, and inspect a failure message instead of repeatedly submitting the same action.
+
+An active project does not prove every table, policy or integration is configured correctly. Check Data API, realtime and storage settings separately when a request is refused.
+
+## Public status information
+
+The public status page is informational. This repository does not implement a public incident feed, uptime history, maintenance subscription service or availability SLA. It must not be interpreted as an always-healthy signal for an installation.
+
+Use the communication channel agreed with your operator for scheduled maintenance. No automatic zero-downtime upgrade or guaranteed maintenance window is promised by the current implementation.
+
+## Operational checks are not credentials
+
+The API provides liveness and readiness endpoints for service operation. Liveness reports that the process is serving HTTP; readiness checks dependencies and can fail when PostgreSQL or Redis is unavailable. Neither grants project access or replaces an application-level read/write check.
+
+Keep internal agent endpoints private. An application's key belongs at the project gateway, not at an internal endpoint discovered in a diagnostic trace.
+
+## Recover deliberately
+
+After a password change outside the dashboard, inspect drift information and use supported rotation. After a realtime reconnect, refetch because missed events are not replayed. After an upload disconnect, reconcile resumable state or inspect the object before restarting a write.
+
+For unexpected failures, keep the approximate time, relevant project identifier privately, status and request identifier. Do not include passwords, keys or signed URLs in a public report. See [errors](/docs/reference/errors) and [security](/docs/reference/security).

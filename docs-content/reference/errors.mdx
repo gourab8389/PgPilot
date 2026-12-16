@@ -1,0 +1,31 @@
+---
+title: 'Error codes'
+description: 'Recognize SDK and gateway failures without exposing credentials.'
+order: 10
+section: 'Reference'
+---
+
+## Read the whole failure
+
+SDK calls return an error alongside data rather than requiring exceptions by default. `SpernixError` carries a stable code, readable message, HTTP status, optional hint and details, and a request identifier when available. A transport failure can have status zero because no HTTP response arrived.
+
+Use the code and status for application decisions. A readable message can contain context and is not a stable parsing interface. Keep the request identifier when reporting an unexpected failure, but omit credentials, signed URLs and returned data.
+
+## Generated catalogue
+
+This catalogue comes from error-code definitions and failure sites in the repository. It describes implemented PG Pilot and SDK outcomes. PostgreSQL and PostgREST can return additional native codes, so it is not a promise that every upstream database error is enumerated.
+
+<ErrorCatalog />
+
+## Choose the right response
+
+For unauthorized or forbidden requests, inspect the supplied credential and the permission, grant, RLS policy or storage rule. Retrying a forbidden operation does not grant access. For a not-found response, confirm the project URL and resource identifier before assuming data was deleted.
+
+A size or quota refusal requires a smaller request or explicit capacity/configuration change. A rate-limit response should respect retry guidance. A network error can leave a write's outcome uncertain: reconcile the resource before replaying a non-idempotent operation.
+
+<Callout type="warning">
+  Do not switch a browser to service_role to hide an authorization error. That bypasses application
+  policies and exposes a privileged credential.
+</Callout>
+
+See [status and maintenance](/docs/reference/status) for operational context and [security](/docs/reference/security) for access boundaries.
