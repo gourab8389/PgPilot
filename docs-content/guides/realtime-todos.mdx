@@ -1,0 +1,65 @@
+---
+title: 'React realtime todos'
+description: 'Refetch permitted rows when changes or reconnections arrive.'
+order: 30
+section: 'Guides'
+---
+
+## Treat events as refresh signals
+
+A todo screen needs an initial query and a way to reconcile changes. PG Pilot realtime is at most once, with no replay. Events missed while disconnected are not recovered later. Refetch after reconnect rather than assuming the browser has a complete event history.
+
+Create a `todos` table with a primary key, enable the Data API, configure grants and RLS, enable realtime, and publish the table. For anon browser access, start with deliberately public reads and perform writes through a trusted server. A multi-user application also needs an identity issuer; PG Pilot's hosted end-user authentication service is not built yet.
+
+## Keep one subscription per mounted screen
+
+This illustrative React fragment consumes a configured client. It assumes `id`, `title` and `completed` columns and omits application setup. It neither grants permissions nor creates a user session.
+
+```jsx illustrative
+import { useEffect, useState } from 'react';
+
+export function Todos({ client }) {
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      const result = await client.from('todos').select('id, title, completed').order('id');
+      if (mounted) {
+        setError(result.error);
+        if (!result.error) setRows(result.data);
+      }
+    };
+    const channel = client
+      .channel('todo-list')
+      .on('postgres_changes', { event: '*', table: 'todos' }, () => {
+        void load();
+      })
+      .onReconnect(() => {
+        void load();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void load();
+      });
+    void load();
+    return () => {
+      mounted = false;
+      client.removeChannel(channel);
+    };
+  }, [client]);
+  if (error) return <p role="alert">Could not refresh todos.</p>;
+  return (
+    <ul>
+      {rows.map((row) => (
+        <li key={row.id}>{row.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+## Avoid misleading optimistic state
+
+The fragment refetches rather than reconstructing every row from events. Visibility is checked against current row state, so rapid updates can coalesce and deleted rows may no longer be readable when processed. An event is not a durable change-data-capture record.
+
+Keep the supplied client stable across renders and remove the channel on unmount. When an authenticated token changes, the SDK reconnects with it; refetch under the new identity. For frequent events, debounce refreshes and bound queries. Review [limits](/docs/reference/limits) before choosing how many tables and simultaneous browser connections the application needs.

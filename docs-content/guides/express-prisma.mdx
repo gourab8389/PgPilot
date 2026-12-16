@@ -1,0 +1,60 @@
+---
+title: 'Node and Express with Prisma'
+description: 'Connect a trusted Node API to its project database.'
+order: 20
+section: 'Guides'
+---
+
+## Use a server-side database connection
+
+Prisma connects to PostgreSQL rather than to the Data API. Obtain a connection string from the project's Connect tab, choose the pooling mode for the application's session behavior, and keep the password in the server environment. A PostgreSQL URL is never browser configuration.
+
+Use the session-pooled connection for migrations and workflows dependent on session state. For transaction pooling, follow the pooler's limitations and your ORM's prepared-statement configuration. Test the exact driver and URL you will deploy instead of assuming an ORM removes those constraints.
+
+## Generate a client for your schema
+
+These fragments illustrate a Prisma application using the PostgreSQL adapter, matching PG Pilot's own API. They require a configured Prisma schema, generated client, application dependencies and database permissions. They are not a standalone scaffold.
+
+```prisma illustrative
+model Todo {
+  id        Int     @id @default(autoincrement())
+  title     String
+  completed Boolean @default(false)
+
+  @@map("todos")
+}
+```
+
+```ts illustrative
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client';
+
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+export const prisma = new PrismaClient({ adapter });
+```
+
+## Validate requests before writing
+
+This illustrative Express handler needs your application's authentication and authorization middleware mounted before it. A database-owner connection is trusted server access, not a substitute for checking which end user may create a record.
+
+```ts illustrative
+app.post('/todos', async (req, res, next) => {
+  try {
+    const title = req.body?.title;
+    if (typeof title !== 'string' || title.trim().length < 1 || title.length > 300) {
+      res.status(400).json({ message: 'A title of 1 to 300 characters is required' });
+      return;
+    }
+    const row = await prisma.todo.create({ data: { title: title.trim() } });
+    res.status(201).json(row);
+  } catch (error) {
+    next(error);
+  }
+});
+```
+
+## Close and recover cleanly
+
+Use a bounded pool rather than a new Prisma client per request. Disconnect during graceful shutdown and keep error responses free of connection URLs and secrets. After a password reset, replace the secret and refresh pools holding old credentials.
+
+Run migrations in a controlled process, inspect destructive statements, and verify a backup before risky changes. Read [the production checklist](/docs/guides/production) before treating a successful local connection as production readiness.

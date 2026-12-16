@@ -1,0 +1,38 @@
+---
+title: 'Buckets and object paths'
+description: 'Choose bucket settings and list objects without assuming folders are directories.'
+order: 2
+section: 'Storage'
+---
+
+## Create and configure a bucket
+
+Use the project's Storage tab to create a bucket. Choose a name of three to forty lowercase letters, digits, or hyphens, starting and ending with a letter or digit. Start private unless the entire intended read surface should be public.
+
+Bucket settings can restrict total bytes, maximum file size, and allowed MIME types. The project's buckets share the plan storage allowance; a bucket limit cannot create additional project capacity. Limits affect new uploads and replacements, not an automatic rewrite of existing files.
+
+## Paths are object keys
+
+A path such as `reports/quarterly.txt` is an object key inside a bucket. The slash supports a folder-like interface; it is not permission to traverse a filesystem. Ambiguous separators, traversal segments, control characters, encoded slash tricks, and oversized names are rejected.
+
+The SDK encodes each path segment. Pass the ordinary path, not a pre-encoded URL, and do not prepend the bucket name to the object path.
+
+## List a page
+
+This executed sample uses the private verification bucket and its trusted Alice JWT. OWNER_ONLY LIST returns only objects stored with that user's ownership metadata.
+
+```javascript verify=sdk-storage-list
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+client.auth.setSession(process.env.SPERNIX_USER_JWT);
+const files = client.storage.from(process.env.PRIVATE_BUCKET);
+const result = await files.list('', { limit: 20 });
+if (result.error) throw result.error;
+if (!Array.isArray(result.data.objects)) throw new Error('Expected objects');
+```
+
+Use `nextCursor` for the following page. Owner filtering or search can produce an empty page with a next cursor, so do not stop simply because `objects` is empty. Treat cursors as opaque values rather than database offsets.
+
+## Delete with care
+
+The dashboard asks for the bucket name and an explicit choice when files remain. Bucket deletion removes objects and unfinished uploads; database backups do not contain those files. For application deletes, use [the SDK's remove method](/docs/sdk/storage) with at most one hundred paths per request.

@@ -1,0 +1,36 @@
+---
+title: 'Members and roles'
+description: 'Choose a team role by the actions it actually grants.'
+order: 10
+section: 'Organizations and access'
+---
+
+## Start with the least access a person needs
+
+An organization groups projects, members and an audit trail. A membership has one of four roles: OWNER, ADMIN, DEVELOPER or VIEWER. The API checks that membership on every organization-scoped request. Hiding a dashboard control is a convenience; it is not the authorization boundary.
+
+Use VIEWER for someone who needs to inspect projects and query data without changing configuration. DEVELOPER can build with database queries, selected project controls and storage uploads. ADMIN manages most organization resources. OWNER also controls organization deletion and ownership transfer.
+
+## Permission matrix
+
+This table is generated from the same shared permission map the API and dashboard use. A check mark describes the organization role, not the PostgreSQL role or a project API key.
+
+<PermissionMatrix />
+
+## Hierarchy rules also apply
+
+A permission is not the only condition for a membership change. Nobody changes their own role. An ADMIN cannot modify or remove an OWNER or another ADMIN. Only an OWNER can grant or revoke ADMIN or OWNER access, and an organization must always retain at least one OWNER.
+
+To leave, use the leave action rather than removing yourself. Transfer ownership to another existing member when handing over a team; the transfer makes the selected member OWNER and the previous owner ADMIN. Do not share a personal login to achieve a transfer.
+
+<Callout type="note">
+  Your personal workspace is a PERSONAL organization created at signup. It cannot be deleted,
+  transferred or extended with additional members or invitations. Create a TEAM organization when
+  you need collaboration.
+</Callout>
+
+## Organization roles are not application identities
+
+The role here authorizes dashboard and platform API operations. An application's `anon`, `authenticated` or `service_role` project credential follows a different authorization path. A viewer's dashboard session cannot substitute for a project key on the storage gateway.
+
+Review access when a person changes responsibilities. Revoking organization membership does not replace rotating database credentials or project keys that person previously copied. See [security practices](/docs/organizations/security) and [invitations](/docs/organizations/invitations).

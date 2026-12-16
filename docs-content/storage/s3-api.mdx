@@ -1,0 +1,66 @@
+---
+title: 'Scoped S3 access'
+description: 'Use separate administrative storage credentials with compatible S3 clients.'
+order: 7
+section: 'Storage'
+---
+
+## A separate trusted channel
+
+The dashboard can create storage keys scoped to all project buckets or an explicit bucket list, with READ_ONLY or READ_WRITE permission. The secret is returned only when the key is created. Record it in a server-side secret store and revoke it when no longer needed.
+
+S3 keys are different from anon and service-role project JWTs. S3 access is a trusted administrative channel and does not evaluate the application's per-bucket OWNER_ONLY or authenticated-JWT rules.
+
+<Callout type="warning" title="Endpoint reachability matters">
+  Use the S3 endpoint supplied by your installation. The local development engine is loopback-bound;
+  this does not promise a publicly reachable production S3 endpoint. Browser applications should
+  normally use the gateway SDK and its project policies.
+</Callout>
+
+## AWS SDK for JavaScript
+
+This executed server-side example uses a separately provisioned, bucket-scoped READ_ONLY key and a reachable S3 endpoint. Use the engine bucket name shown in the dashboard, not the friendly gateway bucket name.
+
+```javascript verify=s3-javascript
+import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
+const s3 = new S3Client({
+  endpoint: process.env.SPERNIX_S3_ENDPOINT,
+  region: process.env.SPERNIX_S3_REGION,
+  forcePathStyle: true,
+  credentials: {
+    accessKeyId: process.env.SPERNIX_S3_ACCESS_KEY_ID,
+    secretAccessKey: process.env.SPERNIX_S3_SECRET_ACCESS_KEY,
+  },
+});
+try {
+  const result = await s3.send(
+    new ListObjectsV2Command({ Bucket: process.env.SPERNIX_S3_BUCKET, MaxKeys: 20 }),
+  );
+  console.log({ objects: (result.Contents ?? []).length });
+} finally {
+  s3.destroy();
+}
+```
+
+## boto3
+
+This executed Python example uses the same separate server-side environment. The example prints only a count, never credentials, object names, or signed URLs.
+
+```python verify=s3-python
+import os
+import boto3
+from botocore.config import Config
+
+s3 = boto3.client(
+    's3',
+    endpoint_url=os.environ['SPERNIX_S3_ENDPOINT'],
+    region_name=os.environ['SPERNIX_S3_REGION'],
+    aws_access_key_id=os.environ['SPERNIX_S3_ACCESS_KEY_ID'],
+    aws_secret_access_key=os.environ['SPERNIX_S3_SECRET_ACCESS_KEY'],
+    config=Config(s3={'addressing_style': 'path'}),
+)
+result = s3.list_objects_v2(Bucket=os.environ['SPERNIX_S3_BUCKET'], MaxKeys=20)
+print({'objects': len(result.get('Contents', []))})
+```
+
+These are the S3 operations already used by the agent and existing dashboard integrations, not an assertion that every AWS service or S3 extension is supported. Prefer a read-only, bucket-scoped key for an integration that only lists and downloads files.

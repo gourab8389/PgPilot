@@ -1,0 +1,44 @@
+---
+title: 'Download and public URLs'
+description: 'Choose authenticated downloads or scoped links and handle Range and ETag.'
+order: 5
+section: 'Storage'
+---
+
+## Authenticated downloads
+
+`files.download(path)` checks the current caller's READ rule and returns a Blob. Use it for ordinary files where keeping the downloaded body in client memory is appropriate. For very large transfers, use an authorized HTTP stream or a signed link and consume the response incrementally in an application that supports that model.
+
+The gateway supports Range and conditional ETag requests. Private responses are not public cache entries. A range request still needs the same authorization as a full download.
+
+## Share a scoped link
+
+The following executed example creates a private object, signs a short-lived download capability, verifies a range, and removes the file. The link is used without logging its token.
+
+```javascript verify=sdk-storage-download
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+client.auth.setSession(process.env.SPERNIX_USER_JWT);
+const files = client.storage.from(process.env.PRIVATE_BUCKET);
+const path = `docs-download-${Date.now()}.txt`;
+const uploaded = await files.upload(path, new Blob(['Hello storage'], { type: 'text/plain' }));
+if (uploaded.error) throw uploaded.error;
+try {
+  const signed = await files.createSignedUrl(path, 60);
+  if (signed.error) throw signed.error;
+  const response = await fetch(signed.data.signedUrl, { headers: { Range: 'bytes=0-4' } });
+  if (response.status !== 206 || (await response.text()) !== 'Hello')
+    throw new Error('Range mismatch');
+} finally {
+  const removed = await files.remove([path]);
+  if (removed.error) throw removed.error;
+}
+```
+
+Download links default to sixty seconds and cannot exceed seven days. They bind the object path, method, size, and object version information. Changing the object can invalidate the link. Project-key rotation revokes existing links, subject to the gateway's short cache fallback.
+
+## Public buckets
+
+`getPublicUrl(path)` constructs a public URL without making a request. It does not check that the object exists or the bucket is public. Anyone with a working public URL can read that object, so public buckets are unsuitable for private attachments.
+
+Public reads support ETag and conditional requests. Public status does not grant anonymous uploads, listings, or deletion. A signed URL is a bearer capability: keep it out of logs and share it only with the intended recipient.

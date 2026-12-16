@@ -1,0 +1,30 @@
+---
+title: 'Security best practices'
+description: 'Separate team access, database credentials and project keys.'
+order: 40
+section: 'Organizations and access'
+---
+
+## Keep each credential at its boundary
+
+A dashboard session authorizes platform operations using organization roles. A PostgreSQL connection string authorizes a database login. A project key or authenticated JWT authorizes application requests through the gateway. These credentials are not interchangeable.
+
+The `anon` project key can be included in a browser only after the intended grants, row-security policies and bucket policies are configured. Its name does not mean unrestricted access. Keep `service_role`, PostgreSQL passwords, S3 secret keys and JWT-signing secrets on trusted servers. Service-role access bypasses application policies and is not suitable for an untrusted client.
+
+## Reduce the effect of a leak
+
+Give members the least organization role they need. Issue scoped, read-only S3 keys when an integration does not need writes. Prefer short-lived signed URLs for a narrow object operation. A signed URL is a bearer credential while valid; do not paste it into a public issue.
+
+Rotate project API keys and database passwords through the dashboard. A membership change alone does not invalidate credentials somebody copied previously. Update your application's secret store after rotation and verify both that new credentials work and old credentials fail.
+
+## Review data authorization separately
+
+Enable RLS on exposed Data API tables and add policies that match your application identities. Test an allowed identity and a different denied identity. Configure READ, WRITE, DELETE and LIST independently for private storage buckets. Public buckets allow anonymous object reads; they do not make uploads public.
+
+Existing dashboard or S3 uploads may not contain owner metadata, so OWNER_ONLY can deny them. Test ownership against the stored object; a path containing a user's name is not proof of ownership.
+
+## Operate and report responsibly
+
+The deployment operator manages the platform components in a deployed installation. Your application still owns its schema, grants, policies, identity issuer, secret handling and recovery checks. This repository does not establish a production availability guarantee or compliance certification.
+
+For a suspected vulnerability, ask your organization administrator for the operator's private reporting channel. No dedicated public disclosure intake is configured here. Share a minimal reproduction privately, omit active secrets, and do not publish exploit details in documentation, audit metadata or public issues. See [the security model](/docs/reference/security) for the boundaries actually implemented.

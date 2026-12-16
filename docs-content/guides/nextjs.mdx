@@ -1,0 +1,53 @@
+---
+title: 'Next.js app with PG Pilot'
+description: 'Read permitted project data from a Next.js application.'
+order: 10
+section: 'Guides'
+---
+
+## Choose server or browser access deliberately
+
+PG Pilot's Data API accepts ordinary HTTP requests, so an application does not need a direct PostgreSQL connection for every page. A server component can use a server-side client. A browser component can use the anon key when the exposed table has appropriate grants and RLS policies.
+
+Create your organization and project, then enable the Data API. Create the table you need, enable RLS and grant only the intended operations. An empty result can be the correct RLS outcome; do not replace the anon key with service_role simply to make a browser query return rows.
+
+## Connect the workspace SDK
+
+Use the `@pg-pilot/js` workspace package from this repository and build it before consuming its distribution. The package name is not a claim that a public registry release is available. In an application inside the monorepo, the dependency declaration can use the workspace protocol.
+
+```json illustrative
+{
+  "dependencies": {
+    "@pg-pilot/js": "workspace:*"
+  }
+}
+```
+
+Store the project gateway URL and anon key in application configuration. Values exposed with Next.js's `NEXT_PUBLIC_` prefix are bundled for the browser. Never give that prefix to a service-role key, database password or signing secret.
+
+## Read rows in a server component
+
+This illustrative application fragment assumes a permitted `posts` table and configured environment variables. It is not a complete Next.js project.
+
+```tsx illustrative
+import { createClient } from '@pg-pilot/js';
+
+export default async function PostsPage() {
+  const client = createClient(process.env.SPERNIX_PROJECT_URL!, process.env.SPERNIX_ANON_KEY!);
+  const { data, error } = await client.from('posts').select('id, title').order('id').limit(20);
+  if (error) throw error;
+  return (
+    <ul>
+      {data.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+## Add identity only when you have an issuer
+
+The SDK can attach an existing project-signed authenticated JWT with `client.auth.setSession(token)`. It does not provide end-user signup, login or token refresh. Integrate a trusted identity layer and validate the signing relationship before writing policies against `sub`.
+
+Use a separate client per server request when storing a user's token. Sharing one mutable authenticated client across requests can mix identities. See [the React guide](/docs/guides/realtime-todos) and [security practices](/docs/organizations/security).

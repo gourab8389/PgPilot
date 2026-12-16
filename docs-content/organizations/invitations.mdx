@@ -1,0 +1,35 @@
+---
+title: 'Invitations'
+description: 'Invite a specific email address without sharing credentials.'
+order: 20
+section: 'Organizations and access'
+---
+
+## Invite into a team organization
+
+Open the organization's Members page and choose the invitation action. Enter the person's email address and select an allowed role. Invitations are for TEAM organizations; a personal workspace does not accept additional members.
+
+An invitation never grants OWNER. Only an OWNER can invite an ADMIN. An ADMIN can invite the less privileged roles allowed by the membership policy. Ownership handover uses the separate transfer action after someone is a member.
+
+## Accepting a link
+
+The emailed link lets the recipient preview the organization name, inviter name and proposed role. They must sign in with an account whose email matches the invitation before accepting. A link forwarded to another account does not authorize that account to join.
+
+Invitation links expire after seven days. An already accepted or revoked link cannot be used again. If the person is already a member, a second invitation is refused rather than creating duplicate access.
+
+<Callout type="tip">
+  Ask the recipient which account email they use before sending an invitation. If they are signed in
+  with another account, switch accounts rather than forwarding the link or sharing a login.
+</Callout>
+
+## Resend and revoke
+
+Resending issues a new token, invalidates the previous link and starts a fresh seven-day expiry. Revoking prevents an unaccepted invitation from being used. These actions require invitation-management access; they are recorded in the organization's audit trail.
+
+Only pending, unexpired invitations appear in the pending list. An organization can hold up to 50 pending invitations. Expired invitations do not give lasting access and do not bypass that limit when resent.
+
+## Troubleshooting
+
+A not-found or unusable-link response can mean the invitation expired, was revoked, was accepted already, or belongs to a deleted organization. Ask a team administrator to inspect the pending list. If the account email differs, sign in with the invited email or revoke and recreate the invitation for the correct address.
+
+After acceptance, inspect the assigned role on the Members page. [The permission matrix](/docs/organizations/members-roles) explains what that role permits.

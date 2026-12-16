@@ -1,0 +1,30 @@
+---
+title: 'Image and file limits'
+description: 'Apply object-size and MIME restrictions without promising image processing.'
+order: 6
+section: 'Storage'
+---
+
+## Set limits at the bucket
+
+Bucket settings can restrict maximum file size and allowed MIME types. The project plan and total bucket allowance also apply. Raising a per-file setting does not raise the project allowance: the upload must fit both. The service also enforces a five-GiB object ceiling.
+
+Use the generated [limits reference](/docs/reference/limits) rather than copying a plan table into application code. An application should present a useful rejection before transfer where possible, then still handle a server refusal because available capacity can change.
+
+## MIME rules
+
+Allowed types support an exact type such as `image/png` or a family wildcard such as `image/*`. An empty type list allows any declared MIME type. Up to fifty allowed patterns can be configured.
+
+A declared Content-Type is not proof that the bytes are safe. If your application accepts untrusted files, design its own validation and content-handling process. Serve user content with appropriate browser restrictions and never execute an uploaded file as application code.
+
+<Callout type="note" title="Images are ordinary objects">
+  Storage supports image files, MIME restrictions, and file-size limits. There is no image resizing,
+  transformation URL service, optimization pipeline, or automatic variant generation in this
+  implementation.
+</Callout>
+
+## Path and multipart limits
+
+Object keys are limited to 1,024 UTF-8 bytes and reject ambiguous path forms. Multipart uploads use at least five-MiB parts except for the last part, at most sixty-four-MiB configured parts, and no more than one thousand parts. The SDK selects multipart for large seekable inputs and verifies the server's completed-part manifest on resume.
+
+For a signed upload, content type and exact byte length are part of the capability. Send the same MIME value used when signing; changing it is a refusal, not a request to loosen the bucket policy. See [uploading](/docs/storage/uploading).

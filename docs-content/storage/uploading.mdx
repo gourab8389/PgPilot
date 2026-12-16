@@ -1,0 +1,54 @@
+---
+title: 'Upload files'
+description: 'Use atomic uploads, browser progress, and resumable multipart sessions.'
+order: 4
+section: 'Storage'
+---
+
+## Upload through the gateway
+
+Configure a bucket WRITE rule and the matching user identity before uploading. The gateway validates size, MIME type, quotas, and ownership before starting work. Incomplete multipart data stays invisible until completion; a failed stream does not publish a truncated object.
+
+This executed sample uses an OWNER_ONLY bucket. It removes the disposable file after checking that upload and download agree.
+
+```javascript verify=sdk-storage-upload
+import { createClient } from '@pg-pilot/js';
+const client = createClient(process.env.SPERNIX_PROJECT_URL, process.env.SPERNIX_ANON_KEY);
+client.auth.setSession(process.env.SPERNIX_USER_JWT);
+const files = client.storage.from(process.env.PRIVATE_BUCKET);
+const path = `docs-upload-${Date.now()}.txt`;
+const body = new Blob(['Hello from the docs'], { type: 'text/plain' });
+const uploaded = await files.upload(path, body);
+if (uploaded.error) throw uploaded.error;
+try {
+  const downloaded = await files.download(path);
+  if (downloaded.error) throw downloaded.error;
+  if ((await downloaded.data.text()) !== 'Hello from the docs') throw new Error('Content mismatch');
+} finally {
+  const removed = await files.remove([path]);
+  if (removed.error) throw removed.error;
+}
+```
+
+## Progress and cancellation
+
+Pass `onProgress(percent)` and an AbortSignal. Native browser Blob and ArrayBuffer uploads use XHR byte progress. A custom fetch implementation can report completed-part progress instead. Do not treat a progress event as proof that the object has committed; wait for a successful result.
+
+For request streams, supply the exact byte size. Browser request-stream support depends on transport capabilities; Blob is the broadly compatible browser input.
+
+## Resume a large file
+
+Blob and ArrayBuffer uploads at least 64 MiB use multipart by default. Parts default to 16 MiB and three concurrent requests. Save the `onResume` snapshot, retain the same source file, and pass `resume` after a network failure. This illustrative application flow depends on your own file picker and persistence layer.
+
+```javascript illustrative
+const result = await files.upload(path, selectedFile, {
+  concurrency: 3,
+  signal: controller.signal,
+  onProgress: (percent) => showProgress(percent),
+  onResume: (state) => saveResumeState(state),
+  resume: previouslySavedState,
+});
+if (result.error) showUploadError(result.error);
+```
+
+Network failures preserve received parts for resume, while explicit abort attempts to remove the session. Sessions expire after twenty-four hours. Resume requires a seekable source and the same original identity; the SDK does not hash the whole file to prove that you selected the same bytes. See [SDK storage](/docs/sdk/storage) for signed upload helpers.

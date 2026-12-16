@@ -1,0 +1,37 @@
+---
+title: 'Moving data in and out'
+description: 'Choose backups, exports or object copies for the data you need.'
+order: 50
+section: 'Guides'
+---
+
+## Choose the right artifact
+
+Use a database backup for a restorable PostgreSQL artifact. Use a schema-only backup for structure without table data. Use CSV or JSON Lines export when another system needs table-shaped data. An export is not a full backup: it does not preserve the complete set of constraints, indexes, functions, sequences and permissions.
+
+Bucket objects live outside database backups. Moving a project that stores files requires a separate object inventory and copy operation.
+
+## Export a manageable set
+
+Select the tables and columns the destination needs. Review export limits before starting a large job. Keep artifacts private and download through the supported authenticated or short-lived link flow. An export URL is not a public dataset link.
+
+For an application-specific extract, parameterize queries and keep pagination deterministic. This illustrative SQL inspects an existing table; adapt the columns to a schema you control.
+
+```sql illustrative
+SELECT id, title
+FROM public.posts
+ORDER BY id
+LIMIT 100;
+```
+
+## Restore into a separate project
+
+PG Pilot restores into a new project. Use that separation for a rehearsal: inspect the job, connect to the new database and verify key queries before changing application configuration. A completed job alone does not prove every business invariant survived an import.
+
+Before importing an external dump, check PostgreSQL versions, required extensions and statements assuming elevated privileges. The project role is not a superuser. Provider-specific roles and administrative commands may need translation or removal.
+
+## Verify the result
+
+Compare table counts, indexes, sequence values and important totals. Run a write followed by a read, and confirm grants and RLS remain effective. For files, compare counts and sizes, then test a permitted download and an intentionally denied identity.
+
+Keep the original source and a verified backup until the cutover is accepted. Delete temporary exports and revoke unnecessary credentials according to your team's handling policy. Do not place dumps, signed URLs or file contents in version control.

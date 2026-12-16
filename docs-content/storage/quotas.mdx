@@ -1,0 +1,30 @@
+---
+title: 'Storage quotas'
+description: 'Understand shared capacity, reservations, and interrupted uploads.'
+order: 8
+section: 'Storage'
+---
+
+## Buckets share the project allowance
+
+Starter currently has one GiB of storage across up to five buckets. Dedicated has twenty GiB across up to twenty buckets. The generated [limits reference](/docs/reference/limits) comes from the shared constants and is the canonical plan table.
+
+A bucket's configured byte limit can be lower than the project allowance. All applicable limits must permit the upload: project capacity, bucket capacity, maximum object size, per-file size, allowed MIME type, and authorization.
+
+## Capacity can change during a transfer
+
+The gateway checks limits before issuing an upload capability and before starting an upload. Redis reserves pending bytes atomically so several simultaneous requests do not all assume the same free space. The engine applies bucket quota limits as a final backstop.
+
+A replacement reserves the increase over the old object's size. The old complete object remains available until a replacement is published atomically. Completed reservations are retained briefly while engine usage counters settle, but completed uploads no longer count against the active-session limit.
+
+## Interrupted work
+
+Explicit abort attempts to remove unfinished parts and release the reservation. A lost process can leave a reservation until its twenty-four-hour expiry; the cleanup sweep retries when the agent becomes reachable. Project and bucket deletion also sweep unfinished engine multipart uploads.
+
+There is a small crash window between engine multipart creation and persisting its upload ID. Do not interpret the resume protocol as an exactly-once guarantee or a promise of instant recovery from every process failure.
+
+## Administrative S3 writes
+
+Direct S3 integrations can race gateway reservations because they use a different administrative access path. Engine quotas still apply, but applications should coordinate large administrative imports and inspect usage rather than assuming an independently calculated free-byte value is a reservation.
+
+See [uploading](/docs/storage/uploading) for progress and resume behavior, and [access policies](/docs/storage/access-policies) for who may consume the allowance.

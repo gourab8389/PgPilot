@@ -1,0 +1,29 @@
+---
+title: 'Audit log'
+description: 'Inspect organization changes and use request identifiers when investigating errors.'
+order: 30
+section: 'Organizations and access'
+---
+
+## Find an action
+
+The organization audit log records supported security and resource-management actions, including invitations, role changes, credential rotation, project lifecycle operations, backups and storage-policy updates. OWNER and ADMIN have `audit.read`; the permission matrix is the authority for other role capabilities.
+
+The list is newest first and uses cursor pagination. Filter by action or actor when investigating a specific change. An actor can be absent for system work. An entry can include a target type and identifier, nonsecret metadata, IP address, user-agent and timestamp.
+
+## Read entries in context
+
+A credential-reveal entry indicates that a permitted user requested a secret. It does not contain the revealed secret. A lifecycle entry describes the control-plane action; use the project's current state and associated failure message to understand whether provisioning or deprovisioning finished.
+
+Storage uploads and signed-URL creation are audited without object paths or token values. Private download events are sampled once per bucket per minute. Public object reads do not create a row for each download. This log is not a complete per-object access history or a traffic analytics service.
+
+<Callout type="warning">
+  Audit writes are best effort: a failure to write an audit entry is logged by the API but does not
+  roll back the resource operation. Absence of an entry is not proof that an action never occurred.
+</Callout>
+
+## Investigating a problem
+
+Start with the organization, approximate time, action and expected actor. Compare the audit trail with the resource's present state. For a failed API call, keep its `requestId` and HTTP status so the operator can correlate server logs. Do not copy passwords, project keys, signed URLs or SQL results into a comment, screenshot or support message.
+
+For suspected unauthorized access, restrict the affected membership and rotate credentials that may have been disclosed. Follow [security guidance](/docs/organizations/security). Audit records complement those controls; they do not revoke copied credentials automatically.

@@ -1,0 +1,40 @@
+---
+title: 'Migrating an existing application'
+description: 'Map application requirements before moving data.'
+order: 40
+section: 'Guides'
+---
+
+## Inventory the application
+
+A migration is more than changing a PostgreSQL URL. List schema objects, extensions, grants, roles, database sizes, background jobs, files, authentication flows, realtime assumptions and deployment requirements. Map each dependency to an implemented PG Pilot capability or an explicitly unsupported one.
+
+Applications arriving from Neon, Supabase or another PostgreSQL platform use different combinations of services. This table compares migration needs with PG Pilot's current implementation. It does not claim a current feature catalogue for another vendor.
+
+## Check capability gaps before importing
+
+| Application dependency                             | PG Pilot migration action                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| PostgreSQL tables, views and functions             | Check versions and extensions, then test a logical import.                     |
+| HTTP application queries                           | Enable the Data API; recreate intended grants and RLS policies.                |
+| Realtime notifications                             | Publish supported tables; refetch on reconnect and accept no replay.           |
+| Object storage                                     | Copy objects, rebuild bucket policies and keys, and verify ownership metadata. |
+| Managed end-user signup/login                      | Provide an external trusted identity layer; PG Pilot's service is coming soon.  |
+| Branching, point-in-time recovery or read replicas | These are coming soon; do not depend on them today.                            |
+| Hosted edge functions or a product CLI             | Keep those workloads and automation elsewhere; these features are coming soon. |
+
+## Move in stages
+
+Create a separate target project. Import into a clean database using a PostgreSQL-supported format and inspect ownership-sensitive statements. Recreate only compatible extensions. Test constraints, sequences, indexes, functions and queries with representative data.
+
+Do not copy provider-specific login roles or assume reserved role names exist on the target. PG Pilot maps project API identities to its own database roles. Recreate grants through supported controls and verify both allowed and denied rows.
+
+## Handle storage and identities explicitly
+
+A database backup does not include bucket objects. Inventory and copy files separately, then verify sizes and access rules. Existing S3 or dashboard objects without owner metadata do not become owned merely because their paths contain a user identifier.
+
+Replace project keys, S3 credentials, database passwords and signing secrets in destination configuration. Never paste active credentials into an issue or commit them with an export script.
+
+## Rehearse the cutover
+
+Compare row counts and important aggregates, exercise writes, and restore a fresh backup into another project. Plan a write pause or explicit synchronization strategy. Keep a rollback route and understand which writes would need reconciliation. See [moving data](/docs/guides/moving-data) and [production checks](/docs/guides/production).

@@ -1,0 +1,34 @@
+---
+title: 'Going to production'
+description: 'Review operator and application responsibilities before serving real traffic.'
+order: 60
+section: 'Guides'
+---
+
+## A development project is the starting point
+
+PG Pilot 0.1 beta provides project provisioning, team controls, backups, the Data API, realtime and storage. A local demo does not establish an availability guarantee, operating agreement, compliance certification or recovery objective. Agree on those requirements with the operator before depending on the platform for critical work.
+
+## Verify access and secrets
+
+Use individual memberships, keep the last owner reachable, and review the permission matrix. Keep database passwords, service-role keys, S3 secrets and signing material in a server-side secret store. Confirm that no secret appears in a browser bundle, log, error response or screenshot.
+
+Exercise the Data API as anon, the intended user and a different user. Grants and RLS must deny unintended cases. Repeat this for private bucket READ, WRITE, DELETE and LIST. OWNER_ONLY depends on stored owner metadata; legacy ownerless uploads need an explicit plan.
+
+## Verify transport and capacity
+
+Deploy the gateway, platform API and dashboard behind the intended TLS setup. Keep the agent and storage engine private. Configure CORS with actual application origins. Test your connection mode, prepared statements, request sizes, timeouts and concurrency.
+
+Read [generated limits](/docs/reference/limits), choose a supported tier and measure representative traffic. A local benchmark is not a promised request rate. Handle 429 responses and transient failures without unbounded retries. Increasing a rate counter does not add database compute.
+
+## Prove recovery
+
+Take a backup, download it, restore to a new project and verify the restored application. Schedule backups deliberately and understand retention and encryption-key handling. Database backups do not contain storage objects; rehearse file recovery separately.
+
+Realtime is not a durable queue. Events are at most once and are not replayed. Every live screen needs an initial query and refetch after reconnect. A requirement for durable delivery needs another mechanism.
+
+## Agree on operations
+
+Define who monitors services, manages keys, responds to incidents and approves changes. Keep rollback plans for schema and application deployments. Confirm which status signals and private support channels the operator provides; this repository publishes neither an uptime SLA nor dedicated vulnerability intake.
+
+Review [coming-soon features](/docs/coming-soon) before choosing a design requiring replicas, branching, point-in-time recovery, a hosted identity service or edge functions.

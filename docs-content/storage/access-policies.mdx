@@ -1,0 +1,39 @@
+---
+title: 'Access policies'
+description: 'Choose operation rules and test real stored ownership.'
+order: 3
+section: 'Storage'
+---
+
+## Four independent operations
+
+Each bucket has READ, WRITE, DELETE, and LIST rules. READ permits object download, WRITE permits creation or replacement, DELETE permits removal, and LIST permits listing metadata. Copy needs source READ and destination WRITE; move also needs source DELETE.
+
+| Rule          | Meaning                                                       |
+| ------------- | ------------------------------------------------------------- |
+| NONE          | Deny this operation to ordinary application identities        |
+| OWNER_ONLY    | Require an authenticated sub matching the stored object owner |
+| AUTHENTICATED | Allow an authenticated JWT with a nonempty sub                |
+| ANON          | Allow any valid project-key identity                          |
+
+A service-role key bypasses rules. A public bucket additionally permits anonymous READ, even if its saved READ rule is NONE. ANON does not mean a keyless private endpoint; the public URL route is the deliberate keyless-read exception.
+
+## Work through ownership
+
+Suppose all four rules are OWNER_ONLY. Alice supplies an authenticated JWT whose `sub` is `alice` and creates `notes/one.txt`. The gateway records that sub as object metadata. Alice can read, replace, list, and remove the object. Bob's token has a different sub, so Bob cannot read or overwrite it and does not see it in his owner-filtered list.
+
+The path itself does not establish ownership. Naming an object `alice/file.txt` while using Bob's token stores Bob as the owner. Replacements preserve the existing owner rather than assigning ownership to whoever overwrote the bytes.
+
+<Callout type="warning" title="Existing objects can be ownerless">
+  Legacy dashboard or S3 objects without owner metadata fail OWNER_ONLY, including for a user who
+  believes they originally uploaded the file. Do not assume policy changes backfill owners. Create a
+  genuinely new object through the authenticated gateway flow: use a new path, or have a trusted
+  administrator remove the old object before uploading again. An upsert preserves the old owner,
+  including a missing owner.
+</Callout>
+
+## Test the saved rules
+
+Owners and admins with `storage.policy.manage` can edit the matrix and use Test as. Pick the role, sample sub, operation, and object path. The panel uses saved policies and the object's actual stored owner; save changes before comparing its answer with a real application request.
+
+Treat an ANON write rule as a deliberate decision to let anyone holding the anon project key consume storage. This policy model does not implement groups, arbitrary SQL RLS, or per-object ACL documents. Trusted dashboard and scoped S3 administrative access are separate from these application policies.

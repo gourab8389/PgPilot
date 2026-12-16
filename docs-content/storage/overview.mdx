@@ -1,0 +1,29 @@
+---
+title: 'Storage overview'
+description: 'Store files behind project-key authentication and explicit bucket policies.'
+order: 1
+section: 'Storage'
+---
+
+## Objects in project buckets
+
+Storage groups objects into buckets owned by a project. Use it for documents, attachments, images, and other files that do not belong in a database row. The SDK talks to the project gateway; the gateway makes signed calls to the agent, and only the agent reaches the storage engine.
+
+Applications use project keys and optional authenticated user JWTs. Dashboard sessions administer buckets and scoped S3 keys separately. A browser does not receive engine credentials when it uses gateway storage.
+
+## Private by default
+
+New buckets are private and start with NONE for READ, WRITE, DELETE, and LIST. Add the rules your application needs before trying a browser upload. A service-role key bypasses these rules and must stay on a server.
+
+Public buckets allow anonymous reads through public URLs. Making a bucket public does not grant public upload, list, overwrite, or delete access.
+
+<Callout type="note" title="Files do not inherit database policies">
+  Database RLS and bucket access policies are separate systems. A secure `posts` table does not
+  automatically secure an attachment bucket. Configure and test both boundaries.
+</Callout>
+
+## Choose an access path
+
+Use [SDK uploads](/docs/storage/uploading) and [downloads](/docs/storage/downloading) for most applications. Signed capabilities permit a specific upload or download without sharing a project key with the recipient. Trusted backend tools can use [scoped S3 keys](/docs/storage/s3-api) when the configured engine endpoint is reachable.
+
+Bucket creation and deletion remain dashboard operations. Application project keys cannot allocate or destroy buckets.
