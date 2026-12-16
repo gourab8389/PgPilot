@@ -1,0 +1,407 @@
+{
+  "sections": [
+    "Getting started",
+    "Database",
+    "Data API",
+    "Realtime",
+    "Storage",
+    "SDK",
+    "Organizations and access",
+    "Guides",
+    "Reference",
+    "Coming soon"
+  ],
+  "pages": [
+    {
+      "url": "/docs",
+      "title": "Introduction",
+      "section": "Getting started"
+    },
+    {
+      "url": "/docs/getting-started/quickstart",
+      "title": "Quickstart",
+      "section": "Getting started"
+    },
+    {
+      "url": "/docs/getting-started/core-concepts",
+      "title": "Core concepts",
+      "section": "Getting started"
+    },
+    {
+      "url": "/docs/getting-started/architecture",
+      "title": "Architecture overview",
+      "section": "Getting started"
+    },
+    {
+      "url": "/docs/getting-started/limits-quotas",
+      "title": "Limits and quotas",
+      "section": "Getting started"
+    },
+    {
+      "url": "/docs/database/connecting",
+      "title": "Connecting to PostgreSQL",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/connection-strings",
+      "title": "Connection strings",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/orms",
+      "title": "Using ORMs",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/pooling",
+      "title": "Connection pooling and limits",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/roles-passwords",
+      "title": "Roles and passwords",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/extensions",
+      "title": "Extensions",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/query-editor",
+      "title": "Query editor and schema browser",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/table-editor",
+      "title": "Table Editor grid",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/table-editor-changes",
+      "title": "Staged row changes",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/table-editor-structure",
+      "title": "Table structure and invalid indexes",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/table-editor-import-export",
+      "title": "Import and export table data",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/table-editor-history",
+      "title": "Schema history and migrations",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/table-editor-limits",
+      "title": "Table Editor limits",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/backups-restore",
+      "title": "Backups and restore",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/data-export",
+      "title": "Data export",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/data-transfer",
+      "title": "Transfer data between projects",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/database/limits",
+      "title": "Limits and quotas",
+      "section": "Database"
+    },
+    {
+      "url": "/docs/data-api/overview",
+      "title": "Data API overview",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/enabling",
+      "title": "Enable the Data API",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/authentication",
+      "title": "Authentication and project keys",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/row-security",
+      "title": "Grants and row security",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/reading",
+      "title": "Read and filter rows",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/writing",
+      "title": "Write rows",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/functions",
+      "title": "Call database functions",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/embedded-resources",
+      "title": "Read related resources",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/pagination",
+      "title": "Pagination and counts",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/errors",
+      "title": "Data API errors",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/cors",
+      "title": "Configure CORS",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/rate-limits",
+      "title": "Rate limits",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/data-api/performance",
+      "title": "Performance tips",
+      "section": "Data API"
+    },
+    {
+      "url": "/docs/realtime/overview",
+      "title": "Realtime overview",
+      "section": "Realtime"
+    },
+    {
+      "url": "/docs/realtime/subscribing",
+      "title": "Subscribe to changes",
+      "section": "Realtime"
+    },
+    {
+      "url": "/docs/realtime/filters",
+      "title": "Realtime filters",
+      "section": "Realtime"
+    },
+    {
+      "url": "/docs/realtime/delivery-guarantees",
+      "title": "Delivery guarantees",
+      "section": "Realtime"
+    },
+    {
+      "url": "/docs/realtime/limits",
+      "title": "Realtime limits",
+      "section": "Realtime"
+    },
+    {
+      "url": "/docs/realtime/row-security",
+      "title": "Row security and realtime",
+      "section": "Realtime"
+    },
+    {
+      "url": "/docs/storage/overview",
+      "title": "Storage overview",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/buckets",
+      "title": "Buckets and object paths",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/access-policies",
+      "title": "Access policies",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/uploading",
+      "title": "Upload files",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/downloading",
+      "title": "Download and public URLs",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/file-limits",
+      "title": "Image and file limits",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/s3-api",
+      "title": "Scoped S3 access",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/storage/quotas",
+      "title": "Storage quotas",
+      "section": "Storage"
+    },
+    {
+      "url": "/docs/sdk/installation",
+      "title": "Install and set up the SDK",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/create-client",
+      "title": "createClient options",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/querying",
+      "title": "Query builder reference",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/realtime",
+      "title": "Realtime with the SDK",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/storage",
+      "title": "Storage with the SDK",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/auth",
+      "title": "Auth tokens and setSession",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/errors",
+      "title": "Errors and retries",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/typescript",
+      "title": "TypeScript and generated types",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/runtimes",
+      "title": "Browser, Node, and edge",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/sdk/versioning",
+      "title": "SDK versioning",
+      "section": "SDK"
+    },
+    {
+      "url": "/docs/organizations/members-roles",
+      "title": "Members and roles",
+      "section": "Organizations and access"
+    },
+    {
+      "url": "/docs/organizations/invitations",
+      "title": "Invitations",
+      "section": "Organizations and access"
+    },
+    {
+      "url": "/docs/organizations/audit-log",
+      "title": "Audit log",
+      "section": "Organizations and access"
+    },
+    {
+      "url": "/docs/organizations/security",
+      "title": "Security best practices",
+      "section": "Organizations and access"
+    },
+    {
+      "url": "/docs/guides/nextjs",
+      "title": "Next.js app with PG Pilot",
+      "section": "Guides"
+    },
+    {
+      "url": "/docs/guides/express-prisma",
+      "title": "Node and Express with Prisma",
+      "section": "Guides"
+    },
+    {
+      "url": "/docs/guides/realtime-todos",
+      "title": "React realtime todos",
+      "section": "Guides"
+    },
+    {
+      "url": "/docs/guides/migration",
+      "title": "Migrating an existing application",
+      "section": "Guides"
+    },
+    {
+      "url": "/docs/guides/moving-data",
+      "title": "Moving data in and out",
+      "section": "Guides"
+    },
+    {
+      "url": "/docs/guides/production",
+      "title": "Going to production",
+      "section": "Guides"
+    },
+    {
+      "url": "/docs/reference/errors",
+      "title": "Error codes",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/limits",
+      "title": "Limits and quotas",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/status",
+      "title": "Status and maintenance",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/security",
+      "title": "Security model",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/changelog",
+      "title": "Changelog",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/faq",
+      "title": "Frequently asked questions",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/glossary",
+      "title": "Glossary",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/reference/api",
+      "title": "API reference",
+      "section": "Reference"
+    },
+    {
+      "url": "/docs/coming-soon",
+      "title": "Coming soon",
+      "section": "Coming soon"
+    }
+  ],
+  "searchVersion": "8c31572cac50bf77"
+}
