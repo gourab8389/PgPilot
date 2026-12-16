@@ -1,0 +1,19 @@
+{
+  "name": "@pg-pilot/orm-smoke",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Dev-only smoke test: psql, node-postgres, Prisma and Drizzle through both pooler ports. Not shipped.",
+  "type": "module",
+  "scripts": {
+    "smoke": "node run.mjs"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "prisma": "7.10.1",
+    "reflect-metadata": "0.2.2",
+    "typeorm": "0.3.31"
+  }
+}
