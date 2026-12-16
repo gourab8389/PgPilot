@@ -1,0 +1,90 @@
+name: Documentation
+on: [push, pull_request]
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile
+      - name: Test documentation CI helpers
+        run: node --test scripts/docs-ci.test.mjs
+      - run: node scripts/docs-ci-env.mjs
+      - run: pnpm --filter @pg-pilot/api prisma:generate
+      - run: pnpm --filter @pg-pilot/web docs:check
+      - run: pnpm build
+      - run: pnpm --filter @pg-pilot/web typecheck
+      - run: pnpm --filter @pg-pilot/web lint
+      - run: pnpm --filter @pg-pilot/web test
+      - run: pnpm --filter @pg-pilot/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @pg-pilot/web exec playwright test --config=playwright.docs.config.ts
+      - name: Lighthouse (standard desktop preset, three pages, minimum 95)
+        run: |
+          pnpm --filter @pg-pilot/web start > /tmp/docs-web.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/docs > /dev/null && break; sleep 1; done
+          pnpm --filter @pg-pilot/web docs:lighthouse
+      - name: Scan documentation and recent history for secrets
+        run: |
+          docker run --rm -v "$PWD:/repo" --entrypoint sh ghcr.io/gitleaks/gitleaks:v8.30.1 -c 'git config --global --add safe.directory /repo && cd /repo && gitleaks dir docs-content --config .gitleaks.toml --redact --no-banner && gitleaks git . --config .gitleaks.toml --log-opts=-5 --redact --no-banner'
+      - name: Write documentation results to job summary
+        if: always()
+        run: node scripts/docs-ci-summary.mjs site
+      - name: Upload failed-run diagnostics (best effort)
+        uses: actions/upload-artifact@v4
+        if: failure()
+        continue-on-error: true
+        with:
+          name: docs-browser-and-lighthouse
+          retention-days: 1
+          compression-level: 9
+          path: |
+            apps/web/screenshots/docs
+            apps/web/.stack-build/docs-lighthouse
+            apps/web/test-results
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/docs-ci-env.mjs
+      - run: pnpm infra:up && pnpm certs:dev && pnpm --filter @pg-pilot/api prisma:deploy
+      - run: pnpm --filter @pg-pilot/api prisma:generate
+      - run: pnpm --filter @pg-pilot/web docs:check
+      - run: pnpm build
+      - name: Install pinned Python sample dependencies
+        run: |
+          python -m venv packages/orm-smoke/.stack-build/docs-venv
+          packages/orm-smoke/.stack-build/docs-venv/bin/pip install -r packages/orm-smoke/requirements.docs.txt
+      - run: node scripts/docs-ci-stack.mjs
+      - name: Write sample results to job summary
+        if: always()
+        run: node scripts/docs-ci-summary.mjs samples
+      - name: Stop development infrastructure
+        if: always()
+        run: pnpm infra:down && docker ps --format '{{.Names}} {{.Status}}' && docker volume ls
+      - name: Upload sample report (best effort)
+        uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: docs-sample-results
+          retention-days: 1
+          compression-level: 9
+          path: packages/sdk/.stack-build/docs-sample-results.json

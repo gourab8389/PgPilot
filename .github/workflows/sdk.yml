@@ -1,0 +1,27 @@
+name: SDK
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pg-pilot/js build
+      - run: pnpm --filter @pg-pilot/js typecheck
+      - run: pnpm --filter @pg-pilot/js lint
+      - run: pnpm --filter @pg-pilot/js test
+      - run: node scripts/smoke.mjs
+        working-directory: packages/sdk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/smoke.mjs
+        working-directory: packages/sdk
